@@ -1,0 +1,12 @@
+# Sistema operativo
+.DS_Store
+
+# Editor
+.vscode/
+
+# Backend (Maven/Java)
+backend/**/target/
+*.log
+
+# Credenciales Y variables secretas
+.env
