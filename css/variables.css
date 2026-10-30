@@ -1,0 +1,19 @@
+:root{
+    --color-primario: #ee2b7b;
+    --color-primario-oscuro: #c81d63;
+    --color-primario-suave: #fde8f1;
+
+    --color-texto: #1d1d1d;
+    --color-texto-suave: #5f5f66;
+    --color-borde: #e4e4e9;
+    --color-fondo: #f6f6f8;
+    --color-superficie: #ffffff;
+
+    /* TIPOGRAFIA */
+
+    --fuente: system-ui, -apple-system, "Segoe UI", Robot, sans-serif;
+    --radio:12px;
+    --espacio: 16px;
+
+}
+
