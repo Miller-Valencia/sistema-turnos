@@ -1,23 +1,104 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestion de Turnos | COMFAMA </title>
-
     <link rel="stylesheet" href="css/variables.css">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/layout.css">
     <link rel="stylesheet" href="css/componentes.css">
+
+    <title>Gestion de Turnos | COMFAMA </title>
 </head>
 <body>
     
-    <heade class="topbar">
-        <img class="top__bar" src="assets/img/logo-comfama.webp" alt="Logo comfama">
+    <header class="topbar">
+        <img class="topbar__logo" src="assets/img/logo-comfama.webp" alt="Logo comfama">
         <h1 class="topbar__titulo">Gestion de Turnos</h1>
     </header>
 
     <main class="contenido" id="app">
+
+        <section class="calendario" aria-labelledby="titulo-calendario">
+
+            <section class="calendario__encabezado">
+
+                <section>
+                    <p class="calendario__antetitulo">Planificacion semanal</p>
+                    <h2 id="titulo-calendario">Calendario de turnos</h2>
+                </section>
+
+                <nav class="semana" aria-label="Cambiar de semana">
+                    <button type="button" class="semana__boton" aria-label="Semana anterior">&lt;</button>
+                    <span class="semana__rango">2 - 8 nov 2026</span>
+                    <button type="button" class="semana__boton" aria-label="Semana siguiente">&gt;</button>
+                </nav>
+
+            </section>
+
+            <section class="tabla-contenedor">
+                <table class="tabla-turnos">
+                    <caption class="sr-only">Turnos asignados por persona y dia de la semana</caption>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Persona</th>
+                            <th scope="col">Lun 2</th>
+                            <th scope="col">Mar 3</th>
+                            <th scope="col">Mie 4</th>
+                            <th scope="col">Jue 5</th>
+                            <th scope="col">Vie 6</th>
+                            <th scope="col">Sab 7</th>
+                            <th scope="col">Dom 8</th>
+
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr>
+                            <th scope="row">Ana Pérez Gómez</th>
+                            <td>
+                                <section class="turno turno--am">
+                                    <strong class="turno__puesto">Hidrolavado</strong>
+                                    <span class="turno__hora">6:00 - 14:30</span>
+                                </section>
+                            </td>
+
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">Carlos Ruiz Mejía</th>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td>
+                                <section class="turno turno--am">
+                                    <strong class="turno__puesto">Gimnasio PM</strong>
+                                    <span class="turno__hora">6:00 - 14:30</span>
+                                </section>
+                            </td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                            <td><span class="celda-vacia">Sin asignar</span></td>
+                      
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </section>
+
+        </section>
+
+
+
 
     </main>
 
