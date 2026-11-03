@@ -1,0 +1,133 @@
+/* Navegacion de semana */
+
+.semana {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.semana__boton {
+    width: 36px;
+    height: 36px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--color-primario);
+    background-color: var(--color-superficie);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    cursor: pointer;
+}
+
+.semana__boton:hover {
+    background-color: var(--color-primario-suave);
+    color: var(--color-primario-oscuro);
+}
+
+.semana__boton:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+.semana__rango {
+    min-width: 120px;
+    text-align: center;
+    font-weight: 600;
+}
+
+/* Tabla de turnos */
+
+.tabla-contenedor {
+    overflow-x: auto;
+    background-color: var(--color-superficie);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+}
+
+.tabla-turnos {
+    width: 100%;
+    min-width: calc(var(--ancho-columna-persona) + 7 * var(--ancho-columna-dia));
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.tabla-turnos th,
+.tabla-turnos td {
+    padding: 10px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--color-borde);
+    border-left: 1px solid var(--color-borde);
+}
+
+.tabla-turnos tbody tr:last-child th,
+.tabla-turnos tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.tabla-turnos thead th {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-texto-suave);
+    background-color: var(--color-fondo);
+}
+
+.tabla-turnos th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: var(--ancho-columna-persona);
+    border-left: 0;
+    background-color: var(--color-superficie);
+}
+
+.tabla-turnos thead th:first-child {
+    background-color: var(--color-fondo);
+}
+
+.tabla-turnos tbody th {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+/* Turno */
+
+.turno {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    border-left: 3px solid transparent;
+    border-radius: 8px;
+}
+
+.turno--am {
+    background-color: var(--color-am-fondo);
+    border-left-color: var(--color-am);
+}
+
+.turno--pm {
+    background-color: var(--color-pm-fondo);
+    border-left-color: var(--color-pm);
+}
+
+.turno__puesto {
+    font-size: 0.85rem;
+}
+
+.turno__hora {
+    font-size: 0.78rem;
+    color: var(--color-texto-suave);
+}
+
+/* Celda Vacia */
+
+.celda-vacia {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 52px;
+    border: 1px dashed var(--color-borde);
+    border-radius: 8px;
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}

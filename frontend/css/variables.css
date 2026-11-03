@@ -1,0 +1,31 @@
+:root{
+    --color-primario: #ee2b7b;
+    --color-primario-oscuro: #c81d63;
+    --color-primario-suave: #fde8f1;
+
+    --color-texto: #1d1d1d;
+    --color-texto-suave: #5f5f66;
+    --color-borde: #e4e4e9;
+    --color-fondo: #f6f6f8;
+    --color-superficie: #ffffff;
+
+    /* TIPOGRAFIA */
+
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --radio:12px;
+    --espacio: 16px;
+
+    /* Jornada */
+
+    --color-am: #ee2b7b;
+    --color-am-fondo: #fde8f1;
+    --color-pm: #4b3f9e;
+    --color-pm-fondo: #ecebf8;
+
+    /*Calendario*/
+
+    --ancho-columna-persona: 220px;
+    --ancho-columna-dia: 130px;
+}
+
+

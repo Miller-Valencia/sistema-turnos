@@ -1,0 +1,52 @@
+.topbar{
+    display: flex;
+    align-items: center;
+    gap: var(--espacio);
+    padding: 12px 24px;
+    background-color: var(--color-primario-oscuro);
+}
+
+.topbar__logo {
+    height: 26px;
+    width: auto;
+}
+
+.topbar__titulo{
+    margin: 0;
+    padding-left: var(--espacio);
+    border-left: 1px solid var(--color-superficie);
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--color-superficie);
+}
+
+.contenido {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px var(--espacio);
+}
+
+/* Calendario */
+
+.calendario__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--espacio);
+    margin-bottom: var(--espacio);
+}
+
+.calendario__antetitulo {
+    margin: 0 0 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-primario);
+}
+
+.calendario__encabezado h2 {
+    margin: 0;
+    font-size: 1.5rem;
+}
