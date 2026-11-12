@@ -89,7 +89,8 @@ async function cambiarEquipo(equipoId) {
   elementos.selectorEquipo.value = equipoId;
   elementos.nombreEquipo.textContent = estado.equipo.nombre;
 
-  await actualizarPrestamos(); // el numerito de "Préstamos" en el menú
+  // Los numeritos de "Solicitudes" y "Préstamos" en el menú
+  await Promise.all([actualizarSolicitudes(), actualizarPrestamos()]);
   mostrarVista();
 }
 
@@ -114,6 +115,7 @@ function mostrarVista() {
   const vistas = {
     calendario: elementos.vistaCalendario,
     tablero: elementos.vistaTablero,
+    solicitudes: elementos.vistaSolicitudes,
     prestamos: elementos.vistaPrestamos,
     gestion: elementos.vistaGestion,
     admin: elementos.vistaAdmin,
@@ -121,6 +123,9 @@ function mostrarVista() {
   let vista = location.hash.slice(1);
   // Una vista que no existe, o "admin" para quien no es admin, lleva al calendario
   if (!(vista in vistas) || (vista === "admin" && !esAdmin())) vista = "calendario";
+  // Al ENTRAR al tablero (desde otra vista o al abrir la página) siempre se empieza en hoy.
+  // Antes se quedaba con el día de cuando se abrió la página: si quedó abierta desde ayer, mostraba ayer
+  if (vista === "tablero" && estado.vista !== "tablero") estado.diaTablero = hoySinHora();
   estado.vista = vista;
 
   for (const [nombre, seccion] of Object.entries(vistas)) seccion.hidden = nombre !== vista;
@@ -134,14 +139,16 @@ function mostrarVista() {
 
   if (vista === "tablero") cambiarDia(0); // el tablero carga la semana de SU día
   else if (vista === "calendario") renderizarCalendario();
+  else if (vista === "solicitudes") renderizarSolicitudes();
   else if (vista === "prestamos") renderizarPrestamos();
   else if (vista === "gestion") renderizarGestion();
   else renderizarAdmin();
 }
 
-/** Al abrir la página: con sesión, entra; sin sesión, va a ingreso.html */
+/** Al abrir la página: sin sesión va a ingreso.html; un colaborador va a su horario; los demás entran */
 async function iniciarApp() {
   const usuario = await api.usuarioActual();
-  if (usuario) await entrar(usuario);
-  else irAlIngreso();
+  if (!usuario) irAlIngreso();
+  else if (usuario.rol === ROLES.COLABORADOR) location.replace("mi-horario.html"); // esta app es de líderes y admin
+  else await entrar(usuario);
 }

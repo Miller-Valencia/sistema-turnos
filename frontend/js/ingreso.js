@@ -14,9 +14,12 @@ const ingreso = {
   botonReiniciar: document.querySelector("#btn-reiniciar-demo"),
 };
 
-/** Va a la app. "replace" para que el botón "atrás" no vuelva a esta página */
-function irALaApp() {
-  location.replace("index.html");
+/**
+ * Va a la página de cada rol: el colaborador a su horario; el líder y el admin a la app.
+ * "replace" para que el botón "atrás" no vuelva a esta página.
+ */
+function irALaApp(usuario) {
+  location.replace(usuario.rol === ROLES.COLABORADOR ? "mi-horario.html" : "index.html");
 }
 
 /** Modo demo: un botón por cada usuario de prueba (con backend, la lista llega vacía) */
@@ -33,7 +36,12 @@ function pintarUsuariosDePrueba() {
       const nombre = document.createElement("strong");
       nombre.textContent = usuario.nombre;
       const rol = document.createElement("span");
-      rol.textContent = usuario.rol === ROLES.ADMIN ? "Administrador · ve todos los equipos" : "Líder";
+      const roles = {
+        [ROLES.ADMIN]: "Administrador · ve todos los equipos",
+        [ROLES.LIDER]: "Líder",
+        [ROLES.COLABORADOR]: "Colaborador · ve su horario",
+      };
+      rol.textContent = roles[usuario.rol];
       boton.append(nombre, rol);
       item.append(boton);
       return item;
@@ -45,13 +53,14 @@ function pintarUsuariosDePrueba() {
 async function manejarIngreso(evento) {
   evento.preventDefault();
   ingreso.error.textContent = "";
+  let usuario;
   try {
-    await api.iniciarSesion(ingreso.correo.value, ingreso.contrasena.value);
+    usuario = await api.iniciarSesion(ingreso.correo.value, ingreso.contrasena.value);
   } catch (error) {
     ingreso.error.textContent = error.message;
     return;
   }
-  irALaApp();
+  irALaApp(usuario);
 }
 
 /* EVENTOS */
@@ -75,8 +84,9 @@ ingreso.botonReiniciar.addEventListener("click", () => {
 /* ARRANQUE */
 
 (async () => {
-  if (await api.usuarioActual()) {
-    irALaApp(); // ya había sesión en esta pestaña
+  const usuario = await api.usuarioActual();
+  if (usuario) {
+    irALaApp(usuario); // ya había sesión en esta pestaña
     return;
   }
   pintarUsuariosDePrueba();

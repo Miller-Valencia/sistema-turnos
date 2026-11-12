@@ -10,6 +10,7 @@
 elementos.botonAnterior.addEventListener("click", () => cambiarSemana(-1));
 elementos.botonSiguiente.addEventListener("click", () => cambiarSemana(1));
 elementos.botonGenerar.addEventListener("click", prepararSemanaSiguiente);
+elementos.botonPublicar.addEventListener("click", publicarSemana);
 elementos.botonGenerarGuardar.addEventListener("click", guardarBorrador);
 elementos.botonGenerarCancelar.addEventListener("click", () => elementos.dialogoGenerar.close());
 // Al cerrar (Cancelar, Guardar o Esc) se descarta el borrador
@@ -64,9 +65,12 @@ elementos.botonDiaAnterior.addEventListener("click", () => cambiarDia(-1));
 elementos.botonDiaSiguiente.addEventListener("click", () => cambiarDia(1));
 elementos.botonDiaHoy.addEventListener("click", irAHoy);
 
-// Cada minuto se redibuja el tablero de hoy para que "En turno" / "Terminó" estén al día
+// Cada minuto se redibuja el tablero de hoy para que "En turno" / "Terminó" estén al día.
+// Si estaba mostrando hoy y pasó la medianoche, salta al día nuevo
 setInterval(() => {
-  if (estado.vista === "tablero") renderizarTablero();
+  if (estado.vista !== "tablero") return;
+  if (estado.tableroMostrabaHoy && aFechaISO(estado.diaTablero) !== aFechaISO(new Date())) irAHoy();
+  else renderizarTablero();
 }, 60 * 1000);
 
 // Panel de detalle
@@ -116,6 +120,12 @@ elementos.dialogo.addEventListener("close", () => {
 // Sesión: salir y (admin) cambiar de equipo. El ingreso está en ingreso.html
 elementos.botonSalir.addEventListener("click", salir);
 elementos.selectorEquipo.addEventListener("change", () => cambiarEquipo(Number(elementos.selectorEquipo.value)));
+
+// Solicitudes de los trabajadores: aprobar o rechazar
+elementos.solicitudesPendientes.addEventListener("click", (evento) => {
+  const boton = evento.target.closest("[data-solicitud-id]");
+  if (boton) responderSolicitudLider(Number(boton.dataset.solicitudId), boton.dataset.accion === "aprobar");
+});
 
 // Préstamos: aprobar o rechazar (un solo escuchador para la lista)
 elementos.prestamosRecibidos.addEventListener("click", (evento) => {

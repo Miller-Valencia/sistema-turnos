@@ -2107,6 +2107,465 @@
     font-size: 0.8rem;
 }
 
+/* Estado de publicación de la semana, al lado de los botones del calendario */
+.publicacion {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.publicacion::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+.publicacion--borrador {
+    background-color: var(--color-descanso-fondo);
+    color: var(--color-descanso);
+}
+
+.publicacion--publicada {
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+}
+
+.publicacion--cambios {
+    background-color: var(--color-externo-fondo);
+    color: var(--color-externo);
+}
+
+.calendario__acciones {
+    align-items: center;
+}
+
+.boton:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+/* ============================================================
+   PORTAL DEL COLABORADOR (mi-horario.html)
+   Pensado primero para el celular: una sola columna, angosta y centrada
+   ============================================================ */
+
+.portal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio);
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+}
+
+.portal__titulo {
+    margin: 0;
+    font-size: 1.6rem;
+}
+
+/* Tarjeta de hoy: grande, con el color de la jornada (o del tipo de día) */
+.portal-hoy {
+    padding: 18px 20px;
+    border-left: 6px solid var(--color-portal);
+    border-radius: var(--radio);
+    background-color: var(--color-portal-fondo);
+    box-shadow: var(--sombra-tarjeta);
+}
+
+.portal-hoy--am       { --color-portal: var(--color-am);       --color-portal-fondo: var(--color-am-fondo); }
+.portal-hoy--dia      { --color-portal: var(--color-dia);      --color-portal-fondo: var(--color-dia-fondo); }
+.portal-hoy--pm       { --color-portal: var(--color-pm);       --color-portal-fondo: var(--color-pm-fondo); }
+.portal-hoy--descanso { --color-portal: var(--color-descanso); --color-portal-fondo: var(--color-descanso-fondo); }
+.portal-hoy--ausencia { --color-portal: var(--color-ausencia); --color-portal-fondo: var(--color-ausencia-fondo); }
+.portal-hoy--vacio    { --color-portal: var(--color-borde);    --color-portal-fondo: var(--color-superficie); }
+
+.portal-hoy__etiqueta {
+    margin: 0 0 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-portal);
+}
+
+.portal-hoy--vacio .portal-hoy__etiqueta {
+    color: var(--color-texto-suave);
+}
+
+.portal-hoy__titulo {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.portal-hoy__detalle {
+    margin: 4px 0 0;
+    font-size: 0.9rem;
+    color: var(--color-texto-suave);
+}
+
+.portal-hoy__subtitulo {
+    margin: 14px 0 4px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.portal-hoy__actividades {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 0.9rem;
+}
+
+.portal-semana {
+    padding: var(--espacio);
+}
+
+.portal-semana .tablero__subtitulo {
+    margin: 0;
+}
+
+.portal__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio);
+}
+
+/* Las flechas de semana, centradas debajo de las pestañas */
+.portal__semana {
+    justify-content: center;
+}
+
+/* Pestañas "Mi horario" / "Mi equipo": ocupan todo el ancho, mitad y mitad */
+.pestanas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background-color: var(--color-superficie);
+}
+
+.pestanas__boton {
+    padding: 10px;
+    border: 0;
+    border-radius: 8px;
+    background-color: transparent;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--color-texto-suave);
+    cursor: pointer;
+}
+
+.pestanas__boton[aria-selected="true"] {
+    background-color: var(--color-primario-suave);
+    color: var(--color-primario-oscuro);
+    font-weight: 700;
+}
+
+.pestanas__boton:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* Botones de día (Lun 9, Mar 10...): una fila que se desliza de lado si no cabe */
+.dias-chips {
+    display: flex;
+    gap: 4px;
+    margin: 12px 0;
+    overflow-x: auto;
+}
+
+/* Angostos para que los 7 quepan en un celular de 360 px */
+.dias-chips__boton {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    min-width: 36px;
+    padding: 6px 2px;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    background-color: var(--color-superficie);
+    font: inherit;
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+    cursor: pointer;
+}
+
+.dias-chips__boton strong {
+    font-size: 1rem;
+    color: var(--color-texto);
+}
+
+.dias-chips__boton--hoy {
+    border-color: var(--color-primario);
+}
+
+.dias-chips__boton[aria-pressed="true"] {
+    border-color: var(--color-primario);
+    background-color: var(--color-primario);
+    color: var(--color-superficie);
+}
+
+.dias-chips__boton[aria-pressed="true"] strong {
+    color: var(--color-superficie);
+}
+
+.dias-chips__boton:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* Cada zona con sus puestos y quién los ocupa */
+.equipo-puestos {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.equipo-zona__titulo {
+    margin: 0 0 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-texto-suave);
+}
+
+.equipo-zona__puestos {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.equipo-puesto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--color-borde);
+    font-size: 0.88rem;
+}
+
+/* El puesto donde estoy yo, resaltado */
+.equipo-puesto--tuyo {
+    border-radius: 8px;
+    background-color: var(--color-primario-suave);
+}
+
+.equipo-puesto__nombre {
+    font-weight: 600;
+}
+
+.equipo-puesto__quienes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.equipo-puesto__libre {
+    font-size: 0.8rem;
+    color: var(--color-ausencia);
+}
+
+/* Una persona en un puesto: nombre y horario, del color de su jornada */
+.ocupante {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: var(--color-portal-fondo);
+    font-size: 0.78rem;
+}
+
+.ocupante span {
+    font-size: 0.72rem;
+    color: var(--color-texto-suave);
+}
+
+.ocupante--am  { --color-portal-fondo: var(--color-am-fondo); }
+.ocupante--dia { --color-portal-fondo: var(--color-dia-fondo); }
+.ocupante--pm  { --color-portal-fondo: var(--color-pm-fondo); }
+
+.equipo-no-trabajan {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.equipo-no-trabajan__nombres {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+.portal__estado {
+    margin: 10px 0 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: var(--color-externo-fondo);
+    font-size: 0.85rem;
+    color: var(--color-externo);
+}
+
+.portal__estado--ok {
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+}
+
+.portal-semana .contadores {
+    padding: 12px 0;
+}
+
+.portal__volver {
+    align-self: flex-start;
+    margin-top: 10px;
+}
+
+/* Un renglón por día */
+.portal-dias {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.portal-dia {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-left: 4px solid var(--color-portal);
+    border-radius: 8px;
+    background-color: var(--color-portal-fondo);
+}
+
+.portal-dia--am       { --color-portal: var(--color-am);       --color-portal-fondo: var(--color-am-fondo); }
+.portal-dia--dia      { --color-portal: var(--color-dia);      --color-portal-fondo: var(--color-dia-fondo); }
+.portal-dia--pm       { --color-portal: var(--color-pm);       --color-portal-fondo: var(--color-pm-fondo); }
+.portal-dia--descanso { --color-portal: var(--color-descanso); --color-portal-fondo: var(--color-descanso-fondo); }
+.portal-dia--ausencia { --color-portal: var(--color-ausencia); --color-portal-fondo: var(--color-ausencia-fondo); }
+.portal-dia--vacio    { --color-portal: var(--color-borde);    --color-portal-fondo: var(--color-fondo); }
+
+/* Hoy se nota más */
+.portal-dia--hoy {
+    outline: 2px solid var(--color-portal);
+    outline-offset: 1px;
+}
+
+.portal-dia__cuando {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 40px;
+    flex-shrink: 0;
+    font-size: 0.8rem;
+    line-height: 1.2;
+}
+
+.portal-dia__cuando span {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.portal-dia__texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 0.9rem;
+}
+
+.portal-dia__detalle {
+    font-size: 0.78rem;
+    color: var(--color-texto-suave);
+}
+
+.portal-dia--vacio .portal-dia__texto strong {
+    font-weight: 500;
+    color: var(--color-texto-suave);
+}
+
+.portal-dia__hoy {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: var(--color-portal);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--color-superficie);
+}
+
+/* ============================================================
+   SOLICITUDES (del trabajador y bandeja del líder)
+   Usan la misma tarjeta que los préstamos (.prestamo) y cambian el color según el estado
+   ============================================================ */
+
+.solicitud--aprobada { border-left-color: var(--color-exito); }
+.solicitud--rechazada,
+.solicitud--cancelada { border-left-color: var(--color-descanso); opacity: 0.75; }
+.solicitud--espera_companero { border-left-color: var(--color-pm); }
+
+.solicitud__estado--espera_companero { background-color: var(--color-pm-fondo); color: var(--color-pm); }
+.solicitud__estado--pendiente { background-color: var(--color-externo-fondo); color: var(--color-externo); }
+.solicitud__estado--aprobada { background-color: var(--color-exito-fondo); color: var(--color-exito); }
+.solicitud__estado--rechazada,
+.solicitud__estado--cancelada { background-color: var(--color-descanso-fondo); color: var(--color-descanso); }
+
+.solicitud__tipo {
+    margin: 0 0 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-primario-oscuro);
+}
+
+.solicitud__comentario {
+    margin: 6px 0 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background-color: var(--color-fondo);
+    font-size: 0.82rem;
+    font-style: italic;
+}
+
+/* En el portal: "Pedir cambio" a la derecha de cada día */
+.portal-dia__pedir {
+    flex-shrink: 0;
+    background-color: var(--color-superficie);
+}
+
+.portal__te-piden {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 10px 0;
+}
+
+.portal__te-piden:empty {
+    display: none;
+}
+
+#portal-solicitudes {
+    margin-top: 10px;
+}
+
 /* ============================================================
    PERSONAL Y PUESTOS (gestion.js)
    ============================================================ */

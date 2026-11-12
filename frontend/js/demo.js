@@ -144,10 +144,17 @@ const AREAS_DE_PRUEBA = [
 function personasInventadas(cantidad, primerId, desplazamiento) {
   const nombres = ["Andrea", "Bernardo", "Camila", "Diego", "Elena", "Fabián", "Gloria", "Hernán", "Isabel", "Jorge", "Karen", "Lucas"];
   const apellidos = ["Arango", "Bedoya", "Cano", "Duque", "Escobar", "Franco", "Giraldo", "Henao", "Isaza", "Jaramillo", "Londoño", "Montoya"];
-  return Array.from({ length: cantidad }, (_, i) => ({
-    id: primerId + i,
-    nombre: `${nombres[(i + desplazamiento) % nombres.length]} ${apellidos[(i * 5 + desplazamiento) % apellidos.length]} (prueba)`,
-  }));
+  const sinTilde = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return Array.from({ length: cantidad }, (_, i) => {
+    const nombre = nombres[(i + desplazamiento) % nombres.length];
+    const apellido = apellidos[(i * 5 + desplazamiento) % apellidos.length];
+    return {
+      id: primerId + i,
+      nombre: `${nombre} ${apellido} (prueba)`,
+      // Correo de prueba para entrar como colaborador (el id evita que dos se repitan)
+      correo: `${sinTilde(nombre)}.${sinTilde(apellido)}.${primerId + i}@demo.test`,
+    };
+  });
 }
 
 /* ============================================================

@@ -15,6 +15,8 @@ const estado = {
   personal: [], // personal ACTUAL del equipo
   visitantes: [], // personas de otros equipos con asignaciones de este equipo en la semana (préstamos, traslados)
   prestamos: { recibidos: [], enviados: [] },
+  solicitudes: [], // las solicitudes de los trabajadores del equipo
+  publicacion: null, // la última versión publicada de la semana visible (o null)
   // Pantalla "Personal y puestos": todo el personal (también el desactivado) y lo que se está editando
   gestion: { personal: [], personaId: null, puestoId: null, zonaId: null },
 
@@ -25,8 +27,9 @@ const estado = {
   asignaciones: new Map(), // asignaciones de la semana visible, por claveAsignacion()
   borrador: null, // { asignaciones, lunes } de la semana generada, mientras se revisa
   panel: null, // { personaId, fecha, turno, ausente, tipoAusencia } del turno abierto en el panel de detalle
-  vista: "calendario", // "calendario", "tablero", "prestamos" o "admin"
-  diaTablero: new Date(new Date().setHours(0, 0, 0, 0)), // el día del tablero: empieza en hoy, a las 00:00
+  vista: null, // "calendario", "tablero", "prestamos", "gestion" o "admin" (null hasta mostrar la primera)
+  diaTablero: new Date(new Date().setHours(0, 0, 0, 0)), // el día del tablero: vuelve a hoy cada vez que se entra al tablero
+  tableroMostrabaHoy: false, // ¿el tablero estaba mostrando el día de hoy? (para cambiar de día a medianoche)
 };
 
 /** Elementos del HTML que vamos a usar (se buscan una sola vez) */
@@ -44,6 +47,11 @@ const elementos = {
   menu: document.querySelector(".menu"),
   menuAdmin: document.querySelector("#menu-admin"),
   menuPrestamosPendientes: document.querySelector("#menu-prestamos-pendientes"),
+  menuSolicitudesPendientes: document.querySelector("#menu-solicitudes-pendientes"),
+  vistaSolicitudes: document.querySelector("#vista-solicitudes"),
+  solicitudesPendientes: document.querySelector("#solicitudes-pendientes"),
+  solicitudesPendientesCantidad: document.querySelector("#solicitudes-pendientes-cantidad"),
+  solicitudesOtras: document.querySelector("#solicitudes-otras"),
   vistaCalendario: document.querySelector("#vista-calendario"),
   vistaTablero: document.querySelector("#vista-tablero"),
   vistaPrestamos: document.querySelector("#vista-prestamos"),
@@ -126,6 +134,8 @@ const elementos = {
   botonAnterior: document.querySelector("#btn-semana-anterior"),
   botonSiguiente: document.querySelector("#btn-semana-siguiente"),
   botonGenerar: document.querySelector("#btn-generar-semana"),
+  botonPublicar: document.querySelector("#btn-publicar"),
+  estadoPublicacion: document.querySelector("#estado-publicacion"),
   dialogoGenerar: document.querySelector("#dialogo-generar"),
   generarSubtitulo: document.querySelector("#generar-subtitulo"),
   generarTotales: document.querySelector("#generar-totales"),

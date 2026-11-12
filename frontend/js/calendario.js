@@ -375,6 +375,7 @@ function renderizarVista() {
   renderizarContadores();
   renderizarResumen();
   renderizarReglas();
+  renderizarPublicacion(); // "Publicada", "Sin publicar" o "N cambios sin publicar"
   renderizarTablero(); // el tablero usa los mismos datos: siempre queda al día
 }
 
@@ -389,7 +390,11 @@ async function renderizarCalendario() {
   const dias = obtenerDiasSemana(lunesPedido);
   elementos.rango.textContent = formatearRango(dias[0], dias[6]);
 
-  const lista = await api.listarAsignaciones(equipoPedido.id, aFechaISO(dias[0]), aFechaISO(dias[6]));
+  // Las asignaciones de la semana y su última versión publicada, al mismo tiempo
+  const [lista, publicacion] = await Promise.all([
+    api.listarAsignaciones(equipoPedido.id, aFechaISO(dias[0]), aFechaISO(dias[6])),
+    api.obtenerPublicacion(equipoPedido.id, aFechaISO(dias[0])),
+  ]);
 
   // Visitas: personas de otros equipos con asignaciones de este equipo en la semana
   // (prestadas, o trasladadas a otro equipo después de trabajar aquí)
@@ -402,6 +407,7 @@ async function renderizarCalendario() {
 
   estado.dias = dias;
   estado.visitantes = visitantes;
+  estado.publicacion = publicacion;
   estado.asignaciones = new Map(
     lista.map((asignacion) => [claveAsignacion(asignacion.personaId, asignacion.fecha), asignacion])
   );

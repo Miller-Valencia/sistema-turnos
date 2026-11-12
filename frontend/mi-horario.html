@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Tu horario de turnos en COMFAMA">
+    <title>Mi horario | COMFAMA</title>
+
+    <link rel="icon" href="assets/favicon/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32x32.png">
+    <link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+    <link rel="manifest" href="assets/favicon/site.webmanifest">
+
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/componentes.css">
+
+    <!-- Solo lo necesario para ver el horario propio. NO se carga personal.js -->
+    <script src="js/config.js" defer></script>
+    <script src="js/horas.js" defer></script>
+    <script src="js/fechas.js" defer></script>
+    <script src="js/data.js" defer></script>
+    <script src="js/demo.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/dialogos.js" defer></script>
+    <script src="js/textos.js" defer></script>
+    <script src="js/mi-horario.js" defer></script>
+</head>
+<body>
+
+    <header class="topbar">
+        <img class="topbar__logo" src="assets/img/logo-comfama.webp" alt="COMFAMA">
+        <h1 class="topbar__titulo">Mi horario</h1>
+
+        <div id="portal-sesion" class="sesion" hidden>
+            <span id="portal-avatar" class="avatar sesion__avatar" aria-hidden="true"></span>
+            <span class="sesion__texto">
+                <span id="portal-nombre" class="sesion__nombre"></span>
+                <span class="sesion__rol">Colaborador</span>
+            </span>
+            <button type="button" id="btn-portal-salir" class="sesion__salir">Salir</button>
+        </div>
+    </header>
+
+    <!-- Queda oculto hasta confirmar la sesión (mi-horario.js) -->
+    <main id="portal" class="portal" hidden>
+
+        <div class="portal__saludo">
+            <p id="portal-equipo" class="calendario__antetitulo"></p>
+            <h2 id="portal-saludo" class="portal__titulo"></h2>
+        </div>
+
+        <!-- Dos pestañas: lo mío y lo de todo el equipo (solo para ver) -->
+        <div class="pestanas" role="tablist" aria-label="Qué ver">
+            <button type="button" role="tab" id="tab-mio" class="pestanas__boton" aria-selected="true" aria-controls="panel-mio">Mi horario</button>
+            <button type="button" role="tab" id="tab-equipo" class="pestanas__boton" aria-selected="false" aria-controls="panel-equipo" tabindex="-1">Mi equipo</button>
+        </div>
+
+        <!-- La semana que se ve en las dos pestañas -->
+        <nav class="semana portal__semana" aria-label="Cambiar de semana">
+            <button type="button" id="btn-portal-anterior" class="semana__boton" aria-label="Semana anterior">&lt;</button>
+            <span id="portal-rango" class="semana__rango" aria-live="polite"></span>
+            <button type="button" id="btn-portal-siguiente" class="semana__boton" aria-label="Semana siguiente">&gt;</button>
+        </nav>
+
+        <!-- PESTAÑA "MI HORARIO" -->
+        <div id="panel-mio" class="portal__panel" role="tabpanel" aria-labelledby="tab-mio">
+            <!-- HOY: el turno de hoy en grande, con lo que hay que hacer -->
+            <section id="portal-hoy" class="portal-hoy" aria-label="Tu día de hoy"></section>
+
+            <!-- LA SEMANA: un renglón por día -->
+            <section class="tarjeta portal-semana" aria-labelledby="portal-semana-titulo">
+                <h3 id="portal-semana-titulo" class="tablero__subtitulo">Tu semana</h3>
+                <p id="portal-estado" class="portal__estado"></p>
+                <!-- Si la semana no está publicada (o no es esta), un botón para volver a la semana actual -->
+                <button type="button" class="boton boton--secundario boton--chico portal__volver" data-volver hidden>Volver a esta semana</button>
+                <ul id="portal-resumen" class="contadores contadores--sin-borde"></ul>
+                <ol id="portal-dias" class="portal-dias"></ol>
+            </section>
+
+            <!-- MIS SOLICITUDES: lo que pedí y los intercambios que me proponen -->
+            <section class="tarjeta portal-semana" aria-labelledby="solicitudes-titulo">
+                <h3 id="solicitudes-titulo" class="tablero__subtitulo">Mis solicitudes</h3>
+                <p class="panel__ayuda">Para pedir un cambio, toca "Pedir cambio" en el día que necesitas.</p>
+                <div id="portal-te-piden" class="portal__te-piden"></div>
+                <ul id="portal-solicitudes" class="prestamos__lista"></ul>
+            </section>
+        </div>
+
+        <!-- PESTAÑA "MI EQUIPO": todos los puestos y quién los ocupa. Solo para ver -->
+        <div id="panel-equipo" class="portal__panel" role="tabpanel" aria-labelledby="tab-equipo" hidden>
+            <section class="tarjeta portal-semana" aria-labelledby="equipo-titulo">
+                <h3 id="equipo-titulo" class="tablero__subtitulo">Calendario del equipo</h3>
+                <p class="panel__ayuda">Solo para consultar. Si necesitas un cambio, habla con tu líder.</p>
+                <p id="equipo-estado" class="portal__estado"></p>
+                <button type="button" class="boton boton--secundario boton--chico portal__volver" data-volver hidden>Volver a esta semana</button>
+                <!-- Un botón por día de la semana -->
+                <div id="equipo-dias" class="dias-chips" role="group" aria-label="Elegir día"></div>
+                <div id="equipo-puestos" class="equipo-puestos"></div>
+                <div id="equipo-no-trabajan" class="equipo-no-trabajan"></div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- PEDIR UN CAMBIO para un día (mi-horario.js) -->
+    <dialog id="dialogo-solicitud" class="dialogo" aria-labelledby="solicitud-titulo">
+        <form id="form-solicitud" class="formulario" method="dialog" novalidate>
+            <header class="dialogo__encabezado">
+                <h2 id="solicitud-titulo" class="dialogo__titulo">Pedir un cambio</h2>
+                <p id="solicitud-subtitulo" class="dialogo__subtitulo"></p>
+            </header>
+
+            <fieldset class="formulario__grupo">
+                <legend class="formulario__etiqueta">¿Qué necesitas?</legend>
+                <div class="opciones opciones--columna">
+                    <label class="opcion" data-opcion="CAMBIO_HORARIO"><input type="radio" name="tipoSolicitud" value="CAMBIO_HORARIO"> Cambiar mi horario ese día</label>
+                    <label class="opcion" data-opcion="DIA_LIBRE"><input type="radio" name="tipoSolicitud" value="DIA_LIBRE"> No trabajar ese día (día libre)</label>
+                    <label class="opcion" data-opcion="INTERCAMBIO"><input type="radio" name="tipoSolicitud" value="INTERCAMBIO"> Cambiar con un compañero</label>
+                    <label class="opcion" data-opcion="AUSENCIA"><input type="radio" name="tipoSolicitud" value="AUSENCIA"> Reportar una ausencia o permiso</label>
+                </div>
+            </fieldset>
+
+            <!-- Cambiar mi horario -->
+            <div id="solicitud-horario" class="formulario__fila" hidden>
+                <div class="formulario__grupo">
+                    <label class="formulario__etiqueta" for="solicitud-inicio">Entrada</label>
+                    <input id="solicitud-inicio" type="time" class="formulario__control">
+                </div>
+                <div class="formulario__grupo">
+                    <label class="formulario__etiqueta" for="solicitud-fin">Salida</label>
+                    <input id="solicitud-fin" type="time" class="formulario__control">
+                </div>
+            </div>
+
+            <!-- Cambiar con un compañero -->
+            <div id="solicitud-intercambio" hidden>
+                <div class="formulario__grupo">
+                    <label class="formulario__etiqueta" for="solicitud-companero">Compañero</label>
+                    <select id="solicitud-companero" class="formulario__control"></select>
+                </div>
+                <div class="formulario__grupo">
+                    <label class="formulario__etiqueta" for="solicitud-fecha-companero">¿Qué día de tu compañero?</label>
+                    <select id="solicitud-fecha-companero" class="formulario__control"></select>
+                </div>
+                <p class="panel__ayuda">Esos días, cada uno se queda con lo que tenía el otro. Primero acepta tu compañero y después decide tu líder.</p>
+            </div>
+
+            <!-- Ausencia o permiso -->
+            <div id="solicitud-ausencia" class="formulario__grupo" hidden>
+                <label class="formulario__etiqueta" for="solicitud-tipo-ausencia">Tipo</label>
+                <select id="solicitud-tipo-ausencia" class="formulario__control">
+                    <option value="">Selecciona el tipo…</option>
+                </select>
+            </div>
+
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="solicitud-comentario">Comentario para tu líder (opcional)</label>
+                <textarea id="solicitud-comentario" class="formulario__control gestion__textarea" maxlength="200" rows="3"></textarea>
+                <p class="panel__ayuda">No escribas datos de salud ni motivos personales: si hace falta, tu líder te los pedirá en privado.</p>
+            </div>
+
+            <p id="solicitud-error" class="formulario__error" role="alert"></p>
+            <footer class="dialogo__acciones">
+                <button type="button" id="btn-solicitud-cancelar" class="boton boton--secundario">Cancelar</button>
+                <button type="submit" class="boton boton--primario">Enviar solicitud</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- Ventana de aviso / confirmación (la usan avisar() y confirmar() de dialogos.js) -->
+    <dialog id="dialogo-mensaje" class="dialogo dialogo--mensaje" aria-labelledby="mensaje-titulo" aria-describedby="mensaje-texto">
+        <form method="dialog" class="mensaje">
+            <span id="mensaje-icono" class="mensaje__icono" aria-hidden="true"></span>
+            <h2 id="mensaje-titulo" class="mensaje__titulo"></h2>
+            <p id="mensaje-texto" class="mensaje__texto"></p>
+            <footer class="mensaje__acciones">
+                <button type="submit" id="mensaje-cancelar" class="boton boton--secundario" value="no"></button>
+                <button type="submit" id="mensaje-aceptar" class="boton boton--primario" value="si"></button>
+            </footer>
+        </form>
+    </dialog>
+
+</body>
+</html>

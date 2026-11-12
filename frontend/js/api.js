@@ -38,6 +38,9 @@ function crearBaseNueva() {
     ...crearDatosDemo(), // equipos, usuarios, zonas, puestos, colaboradores (demo.js)
     asignaciones: new Map(), // claveAsignacion -> asignación
     prestamos: [],
+    // Semanas publicadas: { equipoId, lunes, publicadaEn, publicadaPor, asignaciones (la copia que ve el equipo) }
+    publicaciones: [],
+    solicitudes: [], // lo que piden los trabajadores (cambios, intercambios, ausencias)
     siguienteId: 1000, // para los registros nuevos (equipos, préstamos...)
   };
 }
@@ -52,6 +55,8 @@ function leerBaseGuardada() {
     if (!texto) return null;
     const base = JSON.parse(texto);
     base.asignaciones = new Map(base.asignaciones);
+    base.publicaciones ??= []; // datos guardados antes de que existiera "publicar"
+    base.solicitudes ??= []; // ... o antes de las solicitudes
     return base;
   } catch {
     return null; // si el navegador no deja leer, se empieza de cero
@@ -179,6 +184,96 @@ function prestamoConNombres(prestamo) {
   };
 }
 
+/* ---------- Ayudantes de las solicitudes ---------- */
+
+/** Las solicitudes que siguen abiertas (esperan al compañero o al líder) */
+const SOLICITUD_ABIERTA = [ESTADOS_SOLICITUD.ESPERA_COMPANERO, ESTADOS_SOLICITUD.PENDIENTE];
+
+/** Una asignación resumida, con el nombre del puesto (o null si ese día no tiene nada) */
+function resumenAsignacion(asignacion) {
+  if (!asignacion) return null;
+  const puesto = datos().puestos.find((p) => p.id === asignacion.puestoId);
+  return {
+    tipo: asignacion.tipo,
+    puestoNombre: puesto?.nombre ?? null,
+    horaInicio: asignacion.horaInicio ?? null,
+    horaFin: asignacion.horaFin ?? null,
+    tipoAusencia: asignacion.tipoAusencia ?? null,
+  };
+}
+
+/** Lo que tiene una persona un día (la asignación real, sin copiar) */
+function asignacionReal(personaId, fecha) {
+  return datos().asignaciones.get(claveAsignacion(personaId, fecha));
+}
+
+/** Una solicitud con los nombres que necesita la pantalla (el backend devolverá lo mismo) */
+function solicitudConNombres(solicitud) {
+  const nombreDe = (id) => datos().colaboradores.find((c) => c.id === id)?.nombre ?? "—";
+  return {
+    ...copiar(solicitud),
+    solicitanteNombre: nombreDe(solicitud.solicitanteId),
+    companeroNombre: solicitud.companeroId ? nombreDe(solicitud.companeroId) : null,
+  };
+}
+
+/** ¿Esta persona ya tiene una solicitud abierta que toque ese día? */
+function tieneSolicitudAbierta(personaId, fechas) {
+  return datos().solicitudes.some(
+    (s) =>
+      SOLICITUD_ABIERTA.includes(s.estado) &&
+      (s.solicitanteId === personaId || s.companeroId === personaId) &&
+      [s.fecha, s.fechaCompanero].some((f) => f && fechas.includes(f))
+  );
+}
+
+/** Guarda (o reemplaza) lo que tiene una persona un día, con todos los campos */
+function ponerAsignacion(personaId, fecha, equipoId, campos) {
+  datos().asignaciones.set(claveAsignacion(personaId, fecha), {
+    puestoId: null,
+    horaInicio: null,
+    horaFin: null,
+    tipoAusencia: null,
+    ...campos,
+    // Van al final para que ganen: en un intercambio "campos" trae la persona y el día del otro
+    personaId,
+    fecha,
+    equipoId,
+  });
+}
+
+/**
+ * Al aprobar: aplica la solicitud al calendario (queda "sin publicar" hasta que el líder publique).
+ * Antes de cambiar nada revisa que el día siga como cuando se pidió.
+ */
+function aplicarSolicitud(solicitud) {
+  const { tipo, solicitanteId, fecha, equipoId } = solicitud;
+  const actual = asignacionReal(solicitanteId, fecha);
+  const sigueConTurno = actual?.tipo === TIPOS_DIA.TURNO && actual.equipoId === equipoId;
+
+  if (tipo === TIPOS_SOLICITUD.CAMBIO_HORARIO) {
+    if (!sigueConTurno) errorApi("Ese día ya no tiene turno: el calendario cambió después de la solicitud.");
+    actual.horaInicio = solicitud.horaInicio;
+    actual.horaFin = solicitud.horaFin;
+  } else if (tipo === TIPOS_SOLICITUD.DIA_LIBRE) {
+    if (!sigueConTurno) errorApi("Ese día ya no tiene turno: el calendario cambió después de la solicitud.");
+    ponerAsignacion(solicitanteId, fecha, equipoId, { tipo: TIPOS_DIA.DESCANSO });
+  } else if (tipo === TIPOS_SOLICITUD.AUSENCIA) {
+    ponerAsignacion(solicitanteId, fecha, equipoId, { tipo: TIPOS_DIA.AUSENCIA, tipoAusencia: solicitud.tipoAusencia });
+  } else {
+    // INTERCAMBIO: en cada día, cada uno se queda con lo que tenía el otro
+    const companeroId = solicitud.companeroId;
+    for (const dia of [...new Set([fecha, solicitud.fechaCompanero])]) {
+      const mio = asignacionReal(solicitanteId, dia);
+      const suyo = asignacionReal(companeroId, dia);
+      datos().asignaciones.delete(claveAsignacion(solicitanteId, dia));
+      datos().asignaciones.delete(claveAsignacion(companeroId, dia));
+      if (suyo) ponerAsignacion(solicitanteId, dia, suyo.equipoId, { ...suyo });
+      if (mio) ponerAsignacion(companeroId, dia, mio.equipoId, { ...mio });
+    }
+  }
+}
+
 /** ¿Hay un préstamo aprobado para que esta persona trabaje en ese equipo ese día? */
 function tienePrestamoAprobado(personaId, fecha, equipoId) {
   return datos().prestamos.some(
@@ -190,7 +285,35 @@ function tienePrestamoAprobado(personaId, fecha, equipoId) {
   );
 }
 
-const CLAVE_SESION = "turnos.usuarioId";
+/** Quién tiene la sesión abierta en esta pestaña: { tipo: "usuario" | "colaborador", id } */
+const CLAVE_SESION = "turnos.sesion";
+
+function guardarSesion(sesion) {
+  try {
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
+  } catch {
+    // Si el navegador no deja guardar, la sesión dura hasta recargar
+  }
+}
+
+function leerSesion() {
+  try {
+    return JSON.parse(sessionStorage.getItem(CLAVE_SESION));
+  } catch {
+    return null;
+  }
+}
+
+/** Un colaborador visto como usuario de la app (rol COLABORADOR) */
+function usuarioDeColaborador(colaborador) {
+  return {
+    id: colaborador.id,
+    nombre: colaborador.nombre,
+    correo: colaborador.correo,
+    rol: ROLES.COLABORADOR,
+    equipoId: colaborador.equipoId,
+  };
+}
 
 /* ============================================================
    LA API
@@ -203,19 +326,26 @@ const api = {
 
   /* ---------- Sesión ---------- */
 
-  /** POST /auth/ingresar. Devuelve el usuario { id, nombre, correo, rol, equipoId } */
+  /**
+   * POST /auth/ingresar. Devuelve el usuario { id, nombre, correo, rol, equipoId }.
+   * Busca primero entre los usuarios (admin y líderes) y luego entre los colaboradores activos con correo.
+   */
   async iniciarSesion(correo, contrasena) {
     if (!correo || !contrasena) errorApi("Escribe tu correo y tu contraseña.");
-    const usuario = datos().usuarios.find((u) => u.correo.toLowerCase() === correo.trim().toLowerCase());
-    // Mismo mensaje si falla el correo o la contraseña: así no se sabe qué correos existen
-    if (!usuario) errorApi("Correo o contraseña incorrectos.");
+    const buscado = correo.trim().toLowerCase();
+    const { usuarios, colaboradores } = datos();
+
     // Modo demo: la contraseña no se revisa. El backend la comparará con la guardada (cifrada)
-    try {
-      sessionStorage.setItem(CLAVE_SESION, String(usuario.id));
-    } catch {
-      // Si el navegador no deja guardar, la sesión dura hasta recargar
+    const usuario = usuarios.find((u) => u.correo.toLowerCase() === buscado);
+    if (usuario) {
+      guardarSesion({ tipo: "usuario", id: usuario.id });
+      return copiar(usuario);
     }
-    return copiar(usuario);
+    const colaborador = colaboradores.find((c) => c.correo?.toLowerCase() === buscado && estaActivo(c));
+    // Mismo mensaje si falla el correo o la contraseña: así no se sabe qué correos existen
+    if (!colaborador) errorApi("Correo o contraseña incorrectos.");
+    guardarSesion({ tipo: "colaborador", id: colaborador.id });
+    return usuarioDeColaborador(colaborador);
   },
 
   /** POST /auth/salir */
@@ -229,19 +359,23 @@ const api = {
 
   /** GET /auth/yo. El usuario con sesión abierta, o null */
   async usuarioActual() {
-    let id = null;
-    try {
-      id = Number(sessionStorage.getItem(CLAVE_SESION));
-    } catch {
-      return null;
+    const sesion = leerSesion();
+    if (!sesion) return null;
+    if (sesion.tipo === "usuario") {
+      const usuario = datos().usuarios.find((u) => u.id === sesion.id);
+      return usuario ? copiar(usuario) : null;
     }
-    const usuario = datos().usuarios.find((u) => u.id === id);
-    return usuario ? copiar(usuario) : null;
+    // Un colaborador desactivado pierde el acceso aunque tuviera la sesión abierta
+    const colaborador = datos().colaboradores.find((c) => c.id === sesion.id && estaActivo(c));
+    return colaborador ? usuarioDeColaborador(colaborador) : null;
   },
 
-  /** Solo modo demo: los usuarios de prueba, para mostrarlos en la pantalla de ingreso */
+  /** Solo modo demo: usuarios de prueba para la pantalla de ingreso (admin, líderes y 2 colaboradores) */
   usuariosDePrueba() {
-    return this.modoDemo() ? copiar(datos().usuarios) : [];
+    if (!this.modoDemo()) return [];
+    const { usuarios, colaboradores } = datos();
+    const conCorreo = colaboradores.filter((c) => c.correo && estaActivo(c)).slice(0, 2);
+    return [...copiar(usuarios), ...conCorreo.map(usuarioDeColaborador)];
   },
 
   /** Solo modo demo: borra todo lo que se programó en esta pestaña y vuelve a los datos de demo.js */
@@ -510,6 +644,282 @@ const api = {
     if (actual && actual.equipoId !== equipoId) errorApi("Esta asignación es de otro equipo.");
     datos().asignaciones.delete(clave);
     guardarBase();
+  },
+
+  /* ---------- Publicar la semana ---------- */
+
+  /**
+   * GET /equipos/{id}/semanas/{lunes}/publicacion
+   * La última versión publicada de una semana (o null si nunca se publicó).
+   * lunes: "AAAA-MM-DD" del lunes de la semana.
+   */
+  async obtenerPublicacion(equipoId, lunes) {
+    const publicacion = datos().publicaciones.find((p) => p.equipoId === equipoId && p.lunes === lunes);
+    return publicacion ? copiar(publicacion) : null;
+  },
+
+  /**
+   * PUT /equipos/{id}/semanas/{lunes}/publicacion
+   * Guarda una COPIA de cómo está la semana del equipo ahora: eso es lo que verá el equipo.
+   * Si ya estaba publicada, la copia nueva reemplaza a la anterior.
+   */
+  async publicarSemana(equipoId, lunes, usuarioId) {
+    const base = datos();
+    const dias = obtenerDiasSemana(new Date(`${lunes}T00:00`)).map(aFechaISO);
+    const asignaciones = [...base.asignaciones.values()].filter((a) => a.equipoId === equipoId && dias.includes(a.fecha));
+    if (asignaciones.length === 0) errorApi("La semana está vacía: no hay nada que publicar.");
+
+    const publicacion = {
+      equipoId,
+      lunes,
+      publicadaEn: new Date().toISOString(),
+      publicadaPor: usuarioId,
+      asignaciones: copiar(asignaciones),
+    };
+    base.publicaciones = base.publicaciones.filter((p) => !(p.equipoId === equipoId && p.lunes === lunes));
+    base.publicaciones.push(publicacion);
+    guardarBase();
+    return copiar(publicacion);
+  },
+
+  /* ---------- Portal del colaborador ---------- */
+
+  /**
+   * GET /yo/horario?lunes=AAAA-MM-DD
+   * El horario PUBLICADO de un colaborador en una semana. Solo lo suyo: nunca el de los demás.
+   * Con backend, el servidor sabrá quién es por la sesión (no se le pasa el id).
+   * Busca en las publicaciones de TODOS los equipos: si estuvo prestado, ese día lo publicó el otro equipo.
+   * Devuelve { publicada, publicadaEn, dias: [{ fecha, asignacion | null }] }
+   */
+  async miHorario(colaboradorId, lunes) {
+    const base = datos();
+    const colaborador = base.colaboradores.find((c) => c.id === colaboradorId);
+    if (!colaborador) errorApi("No se encontró tu información.");
+
+    const fechas = obtenerDiasSemana(new Date(`${lunes}T00:00`)).map(aFechaISO);
+    const publicacionPropia = base.publicaciones.find((p) => p.equipoId === colaborador.equipoId && p.lunes === lunes);
+
+    // Sus días publicados, vengan del equipo que vengan
+    const porFecha = new Map();
+    for (const publicacion of base.publicaciones.filter((p) => p.lunes === lunes)) {
+      for (const asignacion of publicacion.asignaciones) {
+        if (asignacion.personaId === colaboradorId) porFecha.set(asignacion.fecha, asignacion);
+      }
+    }
+
+    return {
+      publicada: Boolean(publicacionPropia),
+      publicadaEn: publicacionPropia?.publicadaEn ?? null,
+      dias: fechas.map((fecha) => {
+        const asignacion = porFecha.get(fecha);
+        if (!asignacion) return { fecha, asignacion: null };
+        // Se agregan los nombres que necesita la pantalla (el backend devolverá lo mismo)
+        const puesto = base.puestos.find((p) => p.id === asignacion.puestoId);
+        const zona = puesto && base.zonas.find((z) => z.id === puesto.zonaId);
+        return {
+          fecha,
+          asignacion: {
+            ...copiar(asignacion),
+            puestoNombre: puesto?.nombre ?? null,
+            zonaNombre: zona?.nombre ?? null,
+            actividades: copiar(puesto?.actividades ?? []),
+            equipoNombre: base.equipos.find((e) => e.id === asignacion.equipoId)?.nombre ?? "",
+            enOtroEquipo: asignacion.equipoId !== colaborador.equipoId,
+          },
+        };
+      }),
+    };
+  },
+
+  /**
+   * GET /yo/equipo/horario?lunes=AAAA-MM-DD
+   * El calendario PUBLICADO del equipo del colaborador, para verlo (no se puede modificar).
+   * Por día: quién ocupa cada puesto, quién descansa y quién está ausente.
+   * De los compañeros ausentes NO se envía el tipo de ausencia: es un dato sensible.
+   */
+  async horarioDeMiEquipo(colaboradorId, lunes) {
+    const base = datos();
+    const colaborador = base.colaboradores.find((c) => c.id === colaboradorId);
+    if (!colaborador) errorApi("No se encontró tu información.");
+    const equipoId = colaborador.equipoId;
+
+    const zonas = base.zonas.filter((z) => z.equipoId === equipoId).map(({ id, nombre }) => ({ id, nombre }));
+    const puestos = base.puestos
+      .filter((p) => p.equipoId === equipoId)
+      .map(({ id, nombre, zonaId, fijo }) => ({ id, nombre, zonaId, fijo: Boolean(fijo) }));
+    const publicacion = base.publicaciones.find((p) => p.equipoId === equipoId && p.lunes === lunes);
+    if (!publicacion) return { publicada: false, publicadaEn: null, zonas, puestos, dias: [] };
+
+    const nombreDe = (personaId) => base.colaboradores.find((c) => c.id === personaId)?.nombre ?? "—";
+    const persona = (a) => ({ personaId: a.personaId, nombre: nombreDe(a.personaId), esTuyo: a.personaId === colaboradorId });
+    const fechas = obtenerDiasSemana(new Date(`${lunes}T00:00`)).map(aFechaISO);
+
+    return {
+      publicada: true,
+      publicadaEn: publicacion.publicadaEn,
+      zonas,
+      puestos,
+      dias: fechas.map((fecha) => {
+        const delDia = publicacion.asignaciones.filter((a) => a.fecha === fecha);
+        const deTipo = (tipo) => delDia.filter((a) => a.tipo === tipo);
+        return {
+          fecha,
+          turnos: deTipo(TIPOS_DIA.TURNO).map((a) => ({ ...persona(a), puestoId: a.puestoId, horaInicio: a.horaInicio, horaFin: a.horaFin })),
+          descansos: deTipo(TIPOS_DIA.DESCANSO).map(persona),
+          ausentes: deTipo(TIPOS_DIA.AUSENCIA).map(persona), // sin tipoAusencia, a propósito
+        };
+      }),
+    };
+  },
+
+  /* ---------- Solicitudes: lo que hace el trabajador ---------- */
+
+  /** GET /yo/companeros. Compañeros de equipo con quienes se puede intercambiar (activos y con correo) */
+  async companerosParaIntercambio(colaboradorId) {
+    const yo = datos().colaboradores.find((c) => c.id === colaboradorId);
+    return datos()
+      .colaboradores.filter((c) => c.equipoId === yo.equipoId && c.id !== colaboradorId && c.correo && estaActivo(c))
+      .map(({ id, nombre }) => ({ id, nombre }));
+  },
+
+  /**
+   * POST /yo/solicitudes. El trabajador pide un cambio para un día de hoy en adelante.
+   * datos: { tipo, fecha, horaInicio, horaFin, tipoAusencia, companeroId, fechaCompanero, comentario }
+   */
+  async crearSolicitud(colaboradorId, { tipo, fecha, horaInicio, horaFin, tipoAusencia, companeroId, fechaCompanero, comentario }) {
+    const base = datos();
+    const yo = base.colaboradores.find((c) => c.id === colaboradorId && estaActivo(c));
+    if (!yo) errorApi("No se encontró tu información.");
+    if (!Object.values(TIPOS_SOLICITUD).includes(tipo)) errorApi("Elige qué necesitas.");
+    if (!fecha || fecha < aFechaISO(new Date())) errorApi("Solo puedes pedir cambios de hoy en adelante.");
+
+    const mia = asignacionReal(colaboradorId, fecha);
+    const solicitud = {
+      id: base.siguienteId++,
+      tipo,
+      equipoId: yo.equipoId,
+      solicitanteId: colaboradorId,
+      fecha,
+      estado: ESTADOS_SOLICITUD.PENDIENTE,
+      creadaEn: new Date().toISOString(),
+      // Opcional y corto. La pantalla pide no escribir datos de salud
+      comentario: (comentario ?? "").trim().slice(0, 200) || null,
+      respondidaPor: null,
+    };
+
+    if (tipo === TIPOS_SOLICITUD.CAMBIO_HORARIO || tipo === TIPOS_SOLICITUD.DIA_LIBRE) {
+      if (mia?.tipo !== TIPOS_DIA.TURNO || mia.equipoId !== yo.equipoId) errorApi("Ese día no tienes turno en tu equipo.");
+    }
+    if (tipo === TIPOS_SOLICITUD.CAMBIO_HORARIO) {
+      if (!horaInicio || !horaFin) errorApi("Escribe la hora de entrada y la de salida.");
+      try {
+        calcularHoras(horaInicio, horaFin);
+      } catch (error) {
+        errorApi(error.message);
+      }
+      const problema = fueraDeHorario(horaInicio, horaFin) ?? duracionNoPermitida(horaInicio, horaFin);
+      if (problema) errorApi(problema);
+      if (horaInicio === mia.horaInicio && horaFin === mia.horaFin) errorApi("Es el mismo horario que ya tienes.");
+      Object.assign(solicitud, { horaInicio, horaFin });
+    }
+    if (tipo === TIPOS_SOLICITUD.AUSENCIA) {
+      if (!TIPOS_AUSENCIA.some((t) => t.id === tipoAusencia)) errorApi("Elige el tipo de ausencia.");
+      solicitud.tipoAusencia = tipoAusencia;
+    }
+    if (tipo === TIPOS_SOLICITUD.INTERCAMBIO) {
+      const companero = base.colaboradores.find(
+        (c) => c.id === companeroId && c.equipoId === yo.equipoId && c.correo && estaActivo(c) && c.id !== colaboradorId
+      );
+      if (!companero) errorApi("Elige un compañero de tu equipo.");
+      const otroDia = fechaCompanero || fecha;
+      if (otroDia < aFechaISO(new Date())) errorApi("Solo puedes pedir cambios de hoy en adelante.");
+      // Las ausencias y los días en otro equipo no se intercambian
+      const involucradas = [...new Set([fecha, otroDia])].flatMap((dia) => [asignacionReal(colaboradorId, dia), asignacionReal(companero.id, dia)]);
+      if (involucradas.some((a) => a?.tipo === TIPOS_DIA.AUSENCIA)) errorApi("Los días con ausencia no se pueden intercambiar.");
+      if (involucradas.some((a) => a && a.equipoId !== yo.equipoId)) errorApi("Uno de esos días es de otro equipo: no se puede intercambiar.");
+      // ¿Cambiaría algo? (si los dos tienen lo mismo, no tiene sentido)
+      const igual = [...new Set([fecha, otroDia])].every((dia) => {
+        const [a, b] = [asignacionReal(colaboradorId, dia), asignacionReal(companero.id, dia)];
+        return JSON.stringify(resumenAsignacion(a)) === JSON.stringify(resumenAsignacion(b));
+      });
+      if (igual) errorApi("Ustedes tienen lo mismo esos días: el intercambio no cambiaría nada.");
+      if (tieneSolicitudAbierta(companero.id, [fecha, otroDia])) errorApi(`${companero.nombre} ya tiene una solicitud abierta para ese día.`);
+      Object.assign(solicitud, { companeroId: companero.id, fechaCompanero: otroDia, estado: ESTADOS_SOLICITUD.ESPERA_COMPANERO });
+    }
+
+    const fechas = [...new Set([fecha, solicitud.fechaCompanero].filter(Boolean))];
+    if (tieneSolicitudAbierta(colaboradorId, fechas)) errorApi("Ya tienes una solicitud abierta para ese día. Espera la respuesta o cancélala.");
+
+    // Foto de cómo estaba cada día al pedirlo (para mostrar "antes" aunque el calendario cambie después)
+    solicitud.antes = fechas.map((dia) => ({
+      fecha: dia,
+      solicitante: resumenAsignacion(asignacionReal(colaboradorId, dia)),
+      companero: solicitud.companeroId ? resumenAsignacion(asignacionReal(solicitud.companeroId, dia)) : null,
+    }));
+
+    base.solicitudes.push(solicitud);
+    guardarBase();
+    return solicitudConNombres(solicitud);
+  },
+
+  /** GET /yo/solicitudes. mias: las que pedí. paraMi: intercambios que me proponen y esperan mi respuesta */
+  async misSolicitudes(colaboradorId) {
+    const { solicitudes } = datos();
+    const recientesPrimero = (a, b) => b.id - a.id;
+    return {
+      mias: solicitudes.filter((s) => s.solicitanteId === colaboradorId).sort(recientesPrimero).map(solicitudConNombres),
+      paraMi: solicitudes
+        .filter((s) => s.companeroId === colaboradorId && s.estado === ESTADOS_SOLICITUD.ESPERA_COMPANERO)
+        .sort(recientesPrimero)
+        .map(solicitudConNombres),
+    };
+  },
+
+  /** PUT /yo/solicitudes/{id}/respuesta. El compañero acepta o rechaza un intercambio */
+  async responderIntercambio(solicitudId, colaboradorId, acepta) {
+    const solicitud = datos().solicitudes.find((s) => s.id === solicitudId);
+    if (!solicitud || solicitud.companeroId !== colaboradorId) errorApi("No se encontró la solicitud.");
+    if (solicitud.estado !== ESTADOS_SOLICITUD.ESPERA_COMPANERO) errorApi("Esta solicitud ya fue respondida.");
+    solicitud.estado = acepta ? ESTADOS_SOLICITUD.PENDIENTE : ESTADOS_SOLICITUD.RECHAZADA;
+    solicitud.companeroAcepto = acepta;
+    guardarBase();
+    return solicitudConNombres(solicitud);
+  },
+
+  /** DELETE /yo/solicitudes/{id}. Quien la pidió la cancela mientras siga abierta */
+  async cancelarSolicitud(solicitudId, colaboradorId) {
+    const solicitud = datos().solicitudes.find((s) => s.id === solicitudId);
+    if (!solicitud || solicitud.solicitanteId !== colaboradorId) errorApi("No se encontró la solicitud.");
+    if (!SOLICITUD_ABIERTA.includes(solicitud.estado)) errorApi("Esta solicitud ya fue respondida.");
+    solicitud.estado = ESTADOS_SOLICITUD.CANCELADA;
+    guardarBase();
+    return solicitudConNombres(solicitud);
+  },
+
+  /* ---------- Solicitudes: lo que hace el líder ---------- */
+
+  /** GET /equipos/{id}/solicitudes. Todas las de su equipo, las más recientes primero */
+  async listarSolicitudes(equipoId) {
+    return datos()
+      .solicitudes.filter((s) => s.equipoId === equipoId)
+      .sort((a, b) => b.id - a.id)
+      .map(solicitudConNombres);
+  },
+
+  /**
+   * PUT /solicitudes/{id}. El líder aprueba o rechaza.
+   * Al aprobar, el cambio se aplica al calendario y queda "sin publicar".
+   */
+  async responderSolicitud(solicitudId, aprobar, usuarioId) {
+    const solicitud = datos().solicitudes.find((s) => s.id === solicitudId);
+    if (!solicitud) errorApi("No se encontró la solicitud.");
+    if (solicitud.estado !== ESTADOS_SOLICITUD.PENDIENTE) errorApi("Esta solicitud no está esperando tu respuesta.");
+    if (aprobar) aplicarSolicitud(solicitud); // si no se puede aplicar, lanza el error y no cambia nada
+    solicitud.estado = aprobar ? ESTADOS_SOLICITUD.APROBADA : ESTADOS_SOLICITUD.RECHAZADA;
+    solicitud.respondidaPor = usuarioId;
+    solicitud.respondidaEn = new Date().toISOString();
+    guardarBase();
+    return solicitudConNombres(solicitud);
   },
 
   /* ---------- Préstamos entre equipos ---------- */

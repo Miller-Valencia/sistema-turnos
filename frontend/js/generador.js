@@ -5,12 +5,12 @@
  *   1. Los descansos se corren 2 días (lun-mar -> mié-jue). De los 5 días de trabajo,
  *      2 son de 9 h y 3 de 8 h (42 h a la semana).
  *   2. Las jornadas rotan en ciclo: AM -> Día -> PM -> AM.
- *   3. Cada puesto tiene un TITULAR toda la semana (distinto al de la semana pasada).
- *      Quienes no son titulares quedan de APOYO y cubren los días en que el titular descansa.
- *      El apoyo rota: quien fue apoyo una semana tiene prioridad para ser titular la siguiente.
- *   Todo respetando las restricciones de cada persona.
+ *   3. Los puestos se reparten CADA DÍA: primero se cubren todos y, entre las opciones,
+ *      cada persona va a un puesto distinto al de ayer (y que no haya hecho esa semana).
+ *      Si sobra gente, queda de APOYO en algún puesto, también distinto al de ayer.
+ *   Todo respetando las restricciones de cada persona (los puestos fijos, como Líder, no rotan).
  *
- * Solo calcula: no guarda nada ni toca la pantalla. Eso lo hace app.js.
+ * Solo calcula: no guarda nada ni toca la pantalla. Eso lo hace generar.js.
  */
 
 /** Siguiente jornada del ciclo */
@@ -287,61 +287,42 @@ function emparejar({ puestos, personas, preferencia }) {
   return puestoDe;
 }
 
-/** ¿Fue titular la semana anterior? (estuvo en un solo puesto todos los días que trabajó) */
-function fueTitular(plan) {
-  return plan.puestosAnteriores.size === 1;
+/** Si el nombre del puesto termina en "AM" o "PM" (p. ej. "Tutucán AM"), esa jornada; si no, null */
+function jornadaDelNombre(puesto) {
+  const ultima = puesto.nombre.trim().split(/\s+/).pop().toUpperCase();
+  return ultima === "AM" || ultima === "PM" ? ultima : null;
 }
 
 /**
- * PASO 2a: elige un TITULAR para cada puesto, para toda la semana.
- * Quien no queda de titular, queda de APOYO (cubre los días en que los titulares descansan).
- *
- * Preferencias, en orden:
- *   1. Quien fue de apoyo la semana pasada pasa a titular (así el apoyo rota entre todos).
- *   2. Un puesto distinto al de la semana pasada (así rotan los puestos).
- *
- * Devuelve un Map personaId -> puestoId (solo los titulares)
+ * PASO 2: qué tan bueno es darle este puesto a esta persona HOY (número más bajo = mejor).
+ * La idea es que cada persona cambie de puesto todos los días y pase por varios en la semana:
+ *   +100 si es el mismo puesto de ayer
+ *   +10  por cada día que ya lo hizo esta semana
+ *   +20  si el nombre del puesto dice otra jornada ("Tutucán PM" para alguien de la mañana)
+ *   +1   si lo tuvo la semana pasada
+ * Son preferencias, no reglas: si no hay otra forma de cubrir un puesto, se usa igual.
  */
-function elegirTitulares({ planes, puestos }) {
-  const personas = [...planes.values()].filter((plan) => plan.jornada);
-  return emparejar({
-    puestos,
-    personas,
-    preferencia: (plan, puesto) => (fueTitular(plan) ? 2 : 0) + (plan.puestosAnteriores.has(puesto.id) ? 1 : 0),
-  });
+function preferenciaDelDia({ plan, puesto, ayer, vecesEstaSemana }) {
+  const jornadaPuesto = jornadaDelNombre(puesto);
+  return (
+    (ayer === puesto.id ? 100 : 0) +
+    vecesEstaSemana * 10 +
+    (jornadaPuesto && jornadaPuesto !== plan.jornada ? 20 : 0) +
+    (plan.puestosAnteriores.has(puesto.id) ? 1 : 0)
+  );
 }
 
 /**
- * PASO 2b: cubre los HUECOS de un día (puestos cuyo titular descansa) con gente de apoyo.
- * Preferencias: el mismo hueco que cubrió ayer, y si no, un puesto que no tuvo la semana pasada.
- *
- * Devuelve un Map personaId -> puestoId
+ * Quien trabaja pero quedó sin puesto (hay más gente que puestos) va de APOYO:
+ * al puesto que mejor le quede hoy (según "preferencia") y, si empatan, al que tenga menos gente.
  */
-function cubrirHuecos({ huecos, apoyos, puestoDeAyer }) {
-  return emparejar({
-    puestos: huecos,
-    personas: apoyos,
-    preferencia: (plan, puesto) => {
-      if (puestoDeAyer.get(plan.persona.id) === puesto.id) return 0; // sigue en el hueco de ayer
-      if (!plan.puestosAnteriores.has(puesto.id)) return 1; // puesto nuevo para la persona
-      return 2; // repetiría el de la semana anterior
-    },
-  });
-}
-
-/**
- * Quien trabaja pero quedó sin puesto (hay más gente que puestos) va de apoyo:
- * a su puesto de ayer, o al puesto posible con menos gente ese día.
- */
-function asignarApoyo({ plan, puestos, puestoDe, puestoDeAyer }) {
+function asignarApoyo({ plan, puestos, puestoDe, preferencia }) {
   const posibles = puestos.filter((puesto) => puedeHacer(plan.persona, puesto));
   if (posibles.length === 0) return null;
-
-  const ayer = puestoDeAyer.get(plan.persona.id);
-  if (posibles.some((puesto) => puesto.id === ayer)) return ayer;
-
   const gentePorPuesto = (puestoId) => [...puestoDe.values()].filter((id) => id === puestoId).length;
-  return posibles.sort((a, b) => gentePorPuesto(a.id) - gentePorPuesto(b.id))[0].id;
+  return posibles.sort(
+    (a, b) => preferencia(plan, a) - preferencia(plan, b) || gentePorPuesto(a.id) - gentePorPuesto(b.id)
+  )[0].id;
 }
 
 /**
@@ -384,14 +365,14 @@ function generarSemana({
   const planes = planearPersonas({ personal, puestos, porPersonaBase, avisos });
   // Los horarios que la líder usó en la semana base
   const horarios = horariosDeLaSemana(base);
-  // Un titular por puesto para toda la semana (los demás quedan de apoyo)
-  const puestoTitular = elegirTitulares({ planes, puestos });
   const nuevas = [];
-  let puestoDeAyer = new Map();
+  let puestoDeAyer = new Map(); // personaId -> puestoId del día anterior
+  const vecesEnPuesto = new Map(); // personaId -> Map(puestoId -> días que lo hizo esta semana)
+  const vecesDe = (personaId, puestoId) => vecesEnPuesto.get(personaId)?.get(puestoId) ?? 0;
 
   for (let indiceDia = 0; indiceDia < 7; indiceDia++) {
     const fecha = fechasNuevas[indiceDia];
-    const deHoy = new Map(); // personaId -> puestoId (para la continuidad de mañana)
+    const deHoy = new Map(); // personaId -> puestoId (mañana se evita repetirlo)
 
     // Puestos que ya cubre alguien con una asignación existente
     const cubiertosFijos = new Set();
@@ -414,29 +395,17 @@ function generarSemana({
       }
     }
 
-    // Cada titular que trabaja hoy va a su puesto (si nadie lo cubre ya por una asignación existente)
-    const puestoDe = new Map(); // personaId -> puestoId de hoy
-    const apoyos = [];
-    for (const plan of trabajadores) {
-      const suPuesto = puestoTitular.get(plan.persona.id);
-      if (suPuesto !== undefined && !cubiertosFijos.has(suPuesto)) {
-        puestoDe.set(plan.persona.id, suPuesto);
-      } else {
-        apoyos.push(plan);
-      }
-    }
-
-    // Huecos: puestos que hay que cubrir y hoy no tienen a nadie (su titular descansa)
-    const ocupados = new Set([...cubiertosFijos, ...puestoDe.values()]);
-    const huecos = puestosACubrir(puestos).filter((puesto) => !ocupados.has(puesto.id));
-    for (const [personaId, puestoId] of cubrirHuecos({ huecos, apoyos, puestoDeAyer })) {
-      puestoDe.set(personaId, puestoId);
-    }
+    // Se reparten TODOS los puestos de hoy (menos los que ya cubre una asignación existente):
+    // primero se cubren todos los que se puedan y, entre las opciones, cada quien a un puesto distinto al de ayer
+    const preferencia = (plan, puesto) =>
+      preferenciaDelDia({ plan, puesto, ayer: puestoDeAyer.get(plan.persona.id), vecesEstaSemana: vecesDe(plan.persona.id, puesto.id) });
+    const porCubrir = puestos.filter((puesto) => !cubiertosFijos.has(puesto.id));
+    const puestoDe = emparejar({ puestos: porCubrir, personas: trabajadores, preferencia }); // personaId -> puestoId de hoy
 
     for (const plan of trabajadores) {
       let puestoId = puestoDe.get(plan.persona.id);
       if (puestoId === undefined) {
-        puestoId = asignarApoyo({ plan, puestos, puestoDe, puestoDeAyer });
+        puestoId = asignarApoyo({ plan, puestos, puestoDe, preferencia });
         if (puestoId === null) continue; // ya se avisó en el paso 1
         puestoDe.set(plan.persona.id, puestoId);
       }
@@ -444,6 +413,8 @@ function generarSemana({
       const horario = elegirHorario(plan.jornada, puestoId, horas, horarios);
       nuevas.push({ personaId: plan.persona.id, fecha, tipo: TIPOS_DIA.TURNO, puestoId, ...horario });
       deHoy.set(plan.persona.id, puestoId);
+      if (!vecesEnPuesto.has(plan.persona.id)) vecesEnPuesto.set(plan.persona.id, new Map());
+      vecesEnPuesto.get(plan.persona.id).set(puestoId, vecesDe(plan.persona.id, puestoId) + 1);
     }
 
     puestoDeAyer = deHoy;

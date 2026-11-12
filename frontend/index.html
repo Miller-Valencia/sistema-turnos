@@ -31,9 +31,12 @@
     <script src="js/calculos.js" defer></script>
     <script src="js/calendario.js" defer></script>
     <script src="js/generar.js" defer></script>
+    <script src="js/publicar.js" defer></script>
     <script src="js/panel.js" defer></script>
     <script src="js/formulario.js" defer></script>
     <script src="js/tablero.js" defer></script>
+    <script src="js/textos.js" defer></script>
+    <script src="js/solicitudes.js" defer></script>
     <script src="js/prestamos.js" defer></script>
     <script src="js/admin.js" defer></script>
     <script src="js/gestion.js" defer></script>
@@ -77,6 +80,12 @@
             <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="10" rx="1.5"/></svg>
             Tablero de hoy
         </a>
+        <a class="menu__item" href="#solicitudes" data-vista="solicitudes">
+            <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>
+            Solicitudes
+            <!-- Cuántas solicitudes esperan respuesta del líder -->
+            <span id="menu-solicitudes-pendientes" class="menu__contador" hidden></span>
+        </a>
         <a class="menu__item" href="#prestamos" data-vista="prestamos">
             <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
             Préstamos
@@ -106,7 +115,10 @@
                 </div>
 
                 <div class="calendario__acciones">
-                    <button type="button" id="btn-generar-semana" class="boton boton--primario">Generar semana siguiente</button>
+                    <!-- Si la semana ya la ve el equipo, o si tiene cambios sin publicar (publicar.js) -->
+                    <span id="estado-publicacion" class="publicacion" role="status"></span>
+                    <button type="button" id="btn-generar-semana" class="boton boton--secundario">Generar semana siguiente</button>
+                    <button type="button" id="btn-publicar" class="boton boton--primario">Publicar semana</button>
                 </div>
 
             </div>
@@ -219,6 +231,32 @@
                 </aside>
             </div>
 
+        </section>
+
+        <!-- SOLICITUDES de los trabajadores: lo llena solicitudes.js -->
+        <section id="vista-solicitudes" class="prestamos" aria-labelledby="titulo-solicitudes" hidden>
+            <div class="calendario__encabezado">
+                <div>
+                    <p class="calendario__antetitulo">Tu equipo</p>
+                    <h2 id="titulo-solicitudes">Solicitudes</h2>
+                    <p class="calendario__descripcion">Lo que piden tus trabajadores. Al aprobar, el cambio queda en el calendario sin publicar: publícalo cuando lo revises.</p>
+                </div>
+            </div>
+
+            <div class="prestamos__cuerpo">
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-por-responder">
+                    <h3 id="titulo-por-responder" class="tablero__subtitulo">
+                        Por responder
+                        <span id="solicitudes-pendientes-cantidad" class="jornada__cantidad"></span>
+                    </h3>
+                    <ul id="solicitudes-pendientes" class="prestamos__lista"></ul>
+                </section>
+
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-otras-solicitudes">
+                    <h3 id="titulo-otras-solicitudes" class="tablero__subtitulo">Esperando al compañero y respondidas</h3>
+                    <ul id="solicitudes-otras" class="prestamos__lista"></ul>
+                </section>
+            </div>
         </section>
 
         <!-- PRÉSTAMOS entre equipos: lo llena prestamos.js -->

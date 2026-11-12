@@ -31,8 +31,31 @@ const ESTADOS_PRESTAMO = Object.freeze({
   RECHAZADO: "RECHAZADO",
 });
 
+/** Lo que un trabajador le puede pedir a su líder */
+const TIPOS_SOLICITUD = Object.freeze({
+  CAMBIO_HORARIO: "CAMBIO_HORARIO", // otro horario ese día (mismo puesto)
+  DIA_LIBRE: "DIA_LIBRE", // no trabajar ese día (queda como descanso)
+  INTERCAMBIO: "INTERCAMBIO", // cambiar lo de un día (o dos) con un compañero
+  AUSENCIA: "AUSENCIA", // incapacidad, calamidad, permiso...
+});
+
+/**
+ * Estados de una solicitud:
+ * INTERCAMBIO: ESPERA_COMPANERO -> (el compañero acepta) PENDIENTE -> APROBADA / RECHAZADA
+ * Los demás:   PENDIENTE -> APROBADA / RECHAZADA
+ * Mientras esté abierta, quien la pidió la puede CANCELAR.
+ */
+const ESTADOS_SOLICITUD = Object.freeze({
+  ESPERA_COMPANERO: "ESPERA_COMPANERO",
+  PENDIENTE: "PENDIENTE",
+  APROBADA: "APROBADA",
+  RECHAZADA: "RECHAZADA",
+  CANCELADA: "CANCELADA",
+});
+
 /** Roles de quien inicia sesión */
 const ROLES = Object.freeze({
   ADMIN: "ADMIN", // ve todos los equipos, crea equipos y líderes, hace traslados
   LIDER: "LIDER", // programa solo su equipo
+  COLABORADOR: "COLABORADOR", // ve su propio horario publicado y hace solicitudes
 });

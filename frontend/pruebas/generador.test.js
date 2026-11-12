@@ -34,7 +34,7 @@ function cargarApp(personal) {
     "generarSemana", "validarSemana", "obtenerDiasSemana", "aFechaISO",
     "obtenerJornada", "puestosACubrir", "CICLO_JORNADAS", "CONFIG", "PUESTOS",
     "fueraDeHorario", "calcularHoras", "duracionNoPermitida", "horariosDeLaSemana", "elegirHorario",
-    "formatearHora", "formatearHorario",
+    "formatearHora", "formatearHorario", "jornadaDelNombre",
   ];
   return Object.fromEntries(nombres.map((nombre) => [nombre, leer(nombre)]));
 }
@@ -217,32 +217,35 @@ test("validarSemana detecta cada regla rota", () => {
   }
 });
 
-test("cada puesto tiene un titular que se queda en él toda la semana", () => {
+test("cada persona cambia de puesto todos los días (nadie repite el puesto de ayer)", () => {
   const { app, personal, asignaciones, diasNuevos } = generar();
   const fechas = diasNuevos.map(app.aFechaISO);
-  // Para cada puesto, alguien que lo hace TODOS los días que trabaja (5 días)
-  for (const puesto of app.PUESTOS) {
-    const titular = personal.find((persona) => {
-      const turnos = [...asignaciones].filter((a) => a.personaId === persona.id && a.tipo === "TURNO");
-      return turnos.length === 5 && turnos.every((a) => a.puestoId === puesto.id && fechas.includes(a.fecha));
-    });
-    assert.ok(titular, `${puesto.nombre} no tiene titular fijo`);
+  // Los puestos fijos (Líder, Aprendiz) no rotan: solo se revisa al resto
+  for (const persona of personal.filter((p) => !p.puestosPermitidos)) {
+    const turnoDe = (fecha) => [...asignaciones].find((a) => a.personaId === persona.id && a.fecha === fecha && a.tipo === "TURNO");
+    for (let d = 1; d < 7; d++) {
+      const [ayer, hoy] = [turnoDe(fechas[d - 1]), turnoDe(fechas[d])];
+      if (ayer && hoy) {
+        assert.notEqual(hoy.puestoId, ayer.puestoId, `Persona ${persona.id} repite el puesto ${hoy.puestoId} dos días seguidos`);
+      }
+    }
   }
 });
 
-test("el apoyo rota: quien fue apoyo una semana es titular la siguiente", () => {
+test("cada persona pasa por varios puestos en la semana, también semana tras semana", () => {
   const { app, personal, asignaciones: semana1, diasNuevos: dias1 } = generar();
   const dias2 = app.obtenerDiasSemana(new Date(2026, 10, 16));
   const { asignaciones: semana2 } = app.generarSemana({ base: semana1, diasBase: dias1, diasNuevos: dias2, personal, puestos: app.PUESTOS });
 
-  // De apoyo = estuvo en más de un puesto en la semana
-  const deApoyo = (semana) => new Set(personal.filter((p) => puestosDistintos(semana, p.id) > 1).map((p) => p.id));
-  const apoyo1 = deApoyo(semana1);
-  const apoyo2 = deApoyo(semana2);
-  const repiten = [...apoyo1].filter((id) => apoyo2.has(id));
-
-  assert.ok(apoyo1.size > 0, "Debe haber gente de apoyo (hay más personas que puestos)");
-  assert.ok(repiten.length <= 2, `Repiten apoyo dos semanas seguidas: ${repiten.join(", ")}`);
+  const rotan = personal.filter((p) => !p.puestosPermitidos);
+  for (const semana of [semana1, semana2]) {
+    const promedio = rotan.reduce((total, p) => total + puestosDistintos(semana, p.id), 0) / rotan.length;
+    // 5 días de trabajo: lo ideal es 5 puestos distintos; se exige al menos 4 en promedio
+    assert.ok(promedio >= 4, `En promedio cada persona hizo solo ${promedio.toFixed(1)} puestos distintos`);
+  }
+  // Los fijos siguen en su puesto todos los días que trabajan
+  assert.equal(puestosDistintos(semana1, 1), 1);
+  assert.equal(puestosDistintos(semana2, 2), 1);
 });
 
 test("todo queda dentro del horario de Comfama (6:00 a 21:00)", () => {
@@ -312,4 +315,18 @@ test("las horas se muestran en formato de 12 horas", () => {
   assert.equal(formatearHorario("06:00", "14:30"), `6:00${espacio}a.m.–2:30${espacio}p.m.`);
   // Los mensajes de error también usan 12 horas
   assert.match(fueraDeHorario("06:00", "21:30"), /cierra a las 9:00.p\.m\..*9:30.p\.m\.$/);
+});
+
+test("los puestos con AM o PM en el nombre los cubre, cuando se puede, gente de esa jornada", () => {
+  const { app, asignaciones } = generar();
+  const { jornadaDelNombre } = app;
+  assert.equal(jornadaDelNombre({ nombre: "Tutucán AM" }), "AM");
+  assert.equal(jornadaDelNombre({ nombre: "Baño zona húmeda PM" }), "PM");
+  assert.equal(jornadaDelNombre({ nombre: "CAT Principal" }), null);
+
+  // Turnos en puestos "AM"/"PM": la gran mayoría deben ser de esa misma jornada
+  const conJornada = [...asignaciones].filter((a) => a.tipo === "TURNO").map((a) => ({ a, puesto: app.PUESTOS.find((p) => p.id === a.puestoId) }))
+    .filter(({ puesto }) => jornadaDelNombre(puesto));
+  const coinciden = conJornada.filter(({ a, puesto }) => app.obtenerJornada(a.horaInicio) === jornadaDelNombre(puesto)).length;
+  assert.ok(coinciden / conJornada.length >= 0.8, `Solo ${coinciden} de ${conJornada.length} turnos en puestos AM/PM son de esa jornada`);
 });

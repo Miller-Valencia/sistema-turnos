@@ -63,6 +63,7 @@ function renderizarTablero() {
   if (!estado.dias.some((fecha) => aFechaISO(fecha) === fechaISO)) return;
 
   const esHoy = fechaISO === aFechaISO(new Date());
+  estado.tableroMostrabaHoy = esHoy; // para saltar al día nuevo a medianoche (ver app.js)
   elementos.tableroTitulo.textContent = esHoy ? "Tablero de hoy" : "Tablero del día";
   const fechaLarga = formatearFechaLarga(estado.diaTablero);
   elementos.tableroFecha.textContent = esHoy ? `Hoy, ${fechaLarga}` : fechaLarga.replace(/^./, (l) => l.toUpperCase());
