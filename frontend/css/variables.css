@@ -8,8 +8,19 @@
     --color-borde: #e4e4e9;
     --color-fondo: #f6f6f8;
     --color-superficie: #ffffff;
+    --color-error: #b42318;
 
-    /* TIPOGRAFIA */
+    /* Tipos de día */
+
+    --color-descanso: #5f5f66;
+    --color-descanso-fondo: #eeeef1;
+    --color-ausencia: #b42318;
+    --color-ausencia-fondo: #fdecea;
+    /* Día que pertenece a otro equipo (préstamo o traslado) */
+    --color-externo: #a15c07;
+    --color-externo-fondo: #fdf0e1;
+
+    /* Tipografía */
 
     --fuente: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --radio:12px;
@@ -19,13 +30,27 @@
 
     --color-am: #ee2b7b;
     --color-am-fondo: #fde8f1;
+    --color-dia: #0f766e;
+    --color-dia-fondo: #e3f3f0;
     --color-pm: #4b3f9e;
     --color-pm-fondo: #ecebf8;
 
+    /* Estados */
+
+    --color-exito: #067647;
+    --color-exito-fondo: #e7f6ec;
+
     /*Calendario*/
 
-    --ancho-columna-persona: 220px;
-    --ancho-columna-dia: 130px;
+    --ancho-columna-persona: 230px;
+    --ancho-columna-dia: 120px; /* mínimo; si sobra espacio, las columnas se estiran */
+
+    /* Estructura */
+
+    --ancho-menu: 220px;
+    --sombra-tarjeta: 0 1px 2px rgba(16, 24, 40, 0.05);
 }
+
+
 
 

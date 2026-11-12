@@ -1,0 +1,199 @@
+/**
+ * DATOS DE PRUEBA (modo demo): hacen las veces de la base de datos mientras no hay backend.
+ * Solo los lee api.js. Cuando exista el backend, este archivo desaparece.
+ *
+ * Una sede (el parque) con varias ÁREAS. Cada área tiene su líder, sus zonas, sus puestos
+ * y su personal (en el código, cada área es un "equipo"):
+ *   - Equipo 1 "Limpieza": las zonas y puestos reales, y el personal de personal.js
+ *     (datos reales, en .gitignore).
+ *   - Las demás áreas: zonas, puestos y personas INVENTADAS, para probar préstamos y traslados.
+ *     Los líderes también son de prueba: los nombres reales irán en la base de datos.
+ *
+ * Los id no se repiten entre equipos: el 1 usa 1-99, el 2 usa 101-199, el 3 usa 201-299...
+ */
+
+
+/* ============================================================
+   EQUIPO 1: LIMPIEZA (zonas y puestos reales, Libro1.xlsx)
+   ============================================================ */
+
+/**
+ * Los puestos NO tienen horario: el horario se escribe en cada asignación.
+ * "fijo: true": el puesto es de una persona. Solo lo puede ocupar quien lo tenga en
+ * "puestosPermitidos" (personal.js), y si esa persona descansa NO cuenta como "sin cubrir".
+ */
+const ZONAS_LIMPIEZA = [
+  { id: 1,  nombre: "CAT" },
+  { id: 2,  nombre: "Tutucán" },
+  { id: 3,  nombre: "Zona 1 y 2" },
+  { id: 4,  nombre: "Espacios educación" },
+  { id: 5,  nombre: "Administración" },
+  { id: 6,  nombre: "Zona transporte" },
+  { id: 7,  nombre: "Hidrolavado" },
+  { id: 8,  nombre: "Ruteo zona transporte y Tutucán" },
+  { id: 9,  nombre: "Líder" },
+  { id: 10, nombre: "Aprendiz" },
+  { id: 11, nombre: "Trampa grasa" },
+];
+
+const PUESTOS_LIMPIEZA = [
+  // CAT
+  { id: 1,  nombre: "CAT Principal",                  zonaId: 1, actividades: ["Barrer y trapear", "Vaciar canecas"] },
+  { id: 2,  nombre: "CAT Tutucán",                    zonaId: 1 },
+  // Tutucán
+  { id: 3,  nombre: "Tutucán AM",                     zonaId: 2 },
+  { id: 4,  nombre: "Tutucán PM",                     zonaId: 2 },
+  { id: 5,  nombre: "Casa de convenciones",           zonaId: 2 },
+  // Zona 1 y 2
+  { id: 6,  nombre: "Soplado Zona 1 y 2",             zonaId: 3 },
+  { id: 7,  nombre: "Ruteo Zona 1 y 2",               zonaId: 3 },
+  { id: 8,  nombre: "Baño zona húmeda AM",            zonaId: 3 },
+  { id: 9,  nombre: "Baño zona húmeda PM",            zonaId: 3 },
+  { id: 10, nombre: "Terrazas",                       zonaId: 3 },
+  { id: 11, nombre: "Lavado profundo de turco",       zonaId: 3 },
+  { id: 12, nombre: "Gimnasio AM",                    zonaId: 3 },
+  { id: 13, nombre: "Gimnasio PM",                    zonaId: 3 },
+  { id: 14, nombre: "Preescolar",                     zonaId: 3 },
+  { id: 15, nombre: "Comedor preescolar",             zonaId: 3 },
+  { id: 16, nombre: "Zona dos",                       zonaId: 3 },
+  { id: 17, nombre: "Limpieza de caja y cañuelas",    zonaId: 3 },
+  { id: 18, nombre: "Casetas",                        zonaId: 3 },
+  // Espacios educación
+  { id: 19, nombre: "Espacios educación",             zonaId: 4 },
+  // Administración
+  { id: 20, nombre: "Limpieza rotonda",               zonaId: 5 },
+  { id: 21, nombre: "Administración",                 zonaId: 5 },
+  // Zona transporte
+  { id: 22, nombre: "Zona transporte",                zonaId: 6 },
+  { id: 23, nombre: "Soplado zona transporte y Tutucán", zonaId: 6 },
+  // Zonas de un solo puesto
+  { id: 24, nombre: "Hidrolavado",                    zonaId: 7, actividades: ["Hidrolavar pisos", "Revisar mangueras"] },
+  { id: 25, nombre: "Ruteo zona transporte y Tutucán", zonaId: 8 },
+  { id: 26, nombre: "Líder",                          zonaId: 9, fijo: true },
+  { id: 27, nombre: "Aprendiz",                       zonaId: 10, fijo: true },
+  { id: 28, nombre: "Trampa grasa",                   zonaId: 11 },
+];
+
+/* ============================================================
+   LAS DEMÁS ÁREAS: INVENTADAS
+   ============================================================ */
+
+/** Zonas y puestos de prueba de cada área (equipo 2 en adelante) */
+const AREAS_DE_PRUEBA = [
+  {
+    id: 2,
+    nombre: "Jardinería",
+    zonas: [{ id: 101, nombre: "Zonas verdes" }, { id: 102, nombre: "Vivero" }],
+    puestos: [
+      { id: 101, nombre: "Poda zona norte", zonaId: 101 },
+      { id: 102, nombre: "Poda zona sur", zonaId: 101 },
+      { id: 103, nombre: "Riego", zonaId: 101 },
+      { id: 104, nombre: "Vivero", zonaId: 102 },
+    ],
+    personas: 7,
+  },
+  {
+    id: 3,
+    nombre: "Servicios",
+    zonas: [{ id: 201, nombre: "Atención al usuario" }],
+    puestos: [
+      { id: 201, nombre: "Taquilla", zonaId: 201 },
+      { id: 202, nombre: "Información", zonaId: 201 },
+      { id: 203, nombre: "Parqueadero", zonaId: 201 },
+    ],
+    personas: 5,
+  },
+  {
+    id: 4,
+    nombre: "Guardavidas",
+    zonas: [{ id: 301, nombre: "Piscinas" }],
+    puestos: [
+      { id: 301, nombre: "Piscina olímpica", zonaId: 301 },
+      { id: 302, nombre: "Piscina de olas", zonaId: 301 },
+      { id: 303, nombre: "Toboganes", zonaId: 301 },
+    ],
+    personas: 5,
+  },
+  {
+    id: 5,
+    nombre: "Logística",
+    zonas: [{ id: 401, nombre: "Eventos" }, { id: 402, nombre: "Bodega" }],
+    puestos: [
+      { id: 401, nombre: "Montaje de eventos", zonaId: 401 },
+      { id: 402, nombre: "Bodega", zonaId: 402 },
+      { id: 403, nombre: "Transporte interno", zonaId: 402 },
+    ],
+    personas: 5,
+  },
+  {
+    id: 6,
+    nombre: "Financiero",
+    zonas: [{ id: 501, nombre: "Cajas" }],
+    puestos: [
+      { id: 501, nombre: "Caja principal", zonaId: 501 },
+      { id: 502, nombre: "Caja taquilla", zonaId: 501 },
+    ],
+    personas: 4,
+  },
+];
+
+/**
+ * Crea personas inventadas combinando nombres y apellidos de una lista
+ * (así no hay que escribir los nombres a mano y nunca coinciden con alguien real).
+ */
+function personasInventadas(cantidad, primerId, desplazamiento) {
+  const nombres = ["Andrea", "Bernardo", "Camila", "Diego", "Elena", "Fabián", "Gloria", "Hernán", "Isabel", "Jorge", "Karen", "Lucas"];
+  const apellidos = ["Arango", "Bedoya", "Cano", "Duque", "Escobar", "Franco", "Giraldo", "Henao", "Isaza", "Jaramillo", "Londoño", "Montoya"];
+  return Array.from({ length: cantidad }, (_, i) => ({
+    id: primerId + i,
+    nombre: `${nombres[(i + desplazamiento) % nombres.length]} ${apellidos[(i * 5 + desplazamiento) % apellidos.length]} (prueba)`,
+  }));
+}
+
+/* ============================================================
+   LA "BASE DE DATOS" COMPLETA
+   ============================================================ */
+
+/**
+ * Arma todas las tablas. Cada fila lleva el id de su equipo (equipoId),
+ * igual que tendrá la base de datos del backend.
+ */
+function crearDatosDemo() {
+  const conEquipo = (lista, equipoId) => lista.map((fila) => ({ ...fila, equipoId }));
+  // personal.js tiene los datos reales de Limpieza; si no existe, esa área queda sin personal
+  const personalReal = typeof PERSONAL === "undefined" ? [] : PERSONAL;
+
+  // Usuario 1: el administrador. Usuario N+1: el líder del equipo N
+  const areas = [{ id: 1, nombre: "Limpieza" }, ...AREAS_DE_PRUEBA];
+  const usuarios = [
+    { id: 1, nombre: "Administración General", correo: "admin@demo.test", rol: "ADMIN", equipoId: null },
+    // En modo demo NO se revisa la contraseña: eso lo hará el backend
+    ...areas.map((area) => ({
+      id: area.id + 1,
+      nombre: `Líder ${area.nombre}`,
+      correo: `lider.${area.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")}@demo.test`,
+      rol: "LIDER",
+      equipoId: area.id,
+    })),
+  ];
+
+  return {
+    equipos: areas.map((area) => ({ id: area.id, nombre: area.nombre, liderId: area.id + 1 })),
+    usuarios,
+    zonas: [
+      ...conEquipo(ZONAS_LIMPIEZA, 1),
+      ...AREAS_DE_PRUEBA.flatMap((area) => conEquipo(area.zonas, area.id)),
+    ],
+    puestos: [
+      ...conEquipo(PUESTOS_LIMPIEZA, 1),
+      ...AREAS_DE_PRUEBA.flatMap((area) => conEquipo(area.puestos, area.id)),
+    ],
+    // Colaboradores: equipoId es el equipo ACTUAL (cambia si se traslada)
+    colaboradores: [
+      ...conEquipo(personalReal, 1),
+      ...AREAS_DE_PRUEBA.flatMap((area) =>
+        conEquipo(personasInventadas(area.personas, (area.id - 1) * 100 + 1, area.id * 3), area.id)
+      ),
+    ],
+  };
+}

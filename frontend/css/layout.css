@@ -20,10 +20,27 @@
     color: var(--color-superficie);
 }
 
+/* Dos columnas: menú lateral fijo a la izquierda y el contenido a la derecha */
+.app {
+    display: grid;
+    grid-template-columns: var(--ancho-menu) minmax(0, 1fr);
+    min-height: calc(100dvh - 50px);
+}
+
 .contenido {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 24px var(--espacio);
+    min-width: 0; /* deja que la tabla haga scroll en vez de estirar la página */
+    padding: 28px;
+}
+
+/* Menú lateral */
+
+.menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 20px 12px;
+    background-color: var(--color-superficie);
+    border-right: 1px solid var(--color-borde);
 }
 
 /* Calendario */
@@ -34,7 +51,7 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--espacio);
-    margin-bottom: var(--espacio);
+    margin-bottom: 20px;
 }
 
 .calendario__antetitulo {
@@ -48,5 +65,62 @@
 
 .calendario__encabezado h2 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 1.75rem;
+    font-weight: 600;
+}
+
+.calendario__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.calendario__descripcion {
+    margin: 6px 0 0;
+    color: var(--color-texto-suave);
+}
+
+/* Filtros a la izquierda, semana a la derecha */
+.calendario__barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio);
+    margin-bottom: var(--espacio);
+}
+
+/* Tabla arriba con todo el ancho y el resumen debajo */
+.calendario__cuerpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--espacio);
+}
+
+/* Celular: el menú lateral se vuelve una fila arriba */
+@media (max-width: 768px) {
+    .app {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .menu {
+        flex-direction: row;
+        overflow-x: auto;
+        padding: 8px 16px;
+        border-right: 0;
+        border-bottom: 1px solid var(--color-borde);
+    }
+
+    .contenido {
+        padding: 20px 16px;
+    }
+
+    .calendario__encabezado h2 {
+        font-size: 1.4rem;
+    }
+
+    /* Columna de nombres más angosta para que se vean más días */
+    :root {
+        --ancho-columna-persona: 140px;
+    }
 }

@@ -1,4 +1,4 @@
-/* Navegacion de semana */
+/* NAVEGACIÓN DE SEMANA */
 
 .semana {
     display: flex;
@@ -34,13 +34,53 @@
     font-weight: 600;
 }
 
-/* Tabla de turnos */
+/* TABLA DE TURNOS */
 
-.tabla-contenedor {
-    overflow-x: auto;
+/* TARJETA: caja blanca con borde (la tabla y el resumen) */
+
+.tarjeta {
     background-color: var(--color-superficie);
     border: 1px solid var(--color-borde);
     border-radius: var(--radio);
+    box-shadow: var(--sombra-tarjeta);
+    overflow: hidden;
+}
+
+/* CONTADORES de arriba de la tabla */
+
+.contadores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 0;
+    padding: 12px var(--espacio);
+    list-style: none;
+    border-bottom: 1px solid var(--color-borde);
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+.contadores__item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.contadores__item::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--color-primario);
+}
+
+.contadores__item strong {
+    color: var(--color-texto);
+}
+
+/* Solo scroll de lado, y solo si la pantalla es angosta (celular) */
+.tabla-contenedor {
+    overflow-x: auto;
 }
 
 .tabla-turnos {
@@ -71,6 +111,7 @@
     background-color: var(--color-fondo);
 }
 
+/* La columna de nombres queda fija al hacer scroll horizontal */
 .tabla-turnos th:first-child {
     position: sticky;
     left: 0;
@@ -84,20 +125,126 @@
     background-color: var(--color-fondo);
 }
 
+.tabla-turnos thead th:not(:first-child) {
+    text-align: center;
+}
+
 .tabla-turnos tbody th {
     font-size: 0.9rem;
     font-weight: 600;
+    vertical-align: middle;
 }
 
-/* Turno */
+.tabla-turnos__subtitulo {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    text-transform: none;
+}
 
+/* Fila sin resultados (p. ej. nadie en "Equipo día") */
+.tabla-turnos__vacio {
+    padding: 32px;
+    text-align: center;
+    color: var(--color-texto-suave);
+}
+
+/* ETIQUETA "Faltan N" / "Completo" debajo de cada día */
+
+.etiqueta {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.etiqueta--faltan {
+    background-color: var(--color-ausencia-fondo);
+    color: var(--color-ausencia);
+}
+
+.etiqueta--completo {
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+}
+
+/* PERSONA: avatar con iniciales + nombre + qué hace hoy */
+
+.persona {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.persona__texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.persona__nombre {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis; /* nombres largos terminan en "…" */
+}
+
+.persona__detalle {
+    overflow: hidden;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--color-texto-suave);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+/* 4 colores que se reparten según el id de la persona */
+.avatar--0 { background-color: var(--color-primario-suave); color: var(--color-primario-oscuro); }
+.avatar--1 { background-color: var(--color-pm-fondo);       color: var(--color-pm); }
+.avatar--2 { background-color: var(--color-dia-fondo);      color: var(--color-dia); }
+.avatar--3 { background-color: #fdf0e1;                     color: #a15c07; }
+
+/* TURNO */
+
+/* El turno es un botón: se le quitan los estilos que pone el navegador */
 .turno {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    width: 100%;
+    min-height: 52px;
     padding: 8px;
+    border: 0;
     border-left: 3px solid transparent;
     border-radius: 8px;
+    font: inherit;
+    color: var(--color-texto);
+    text-align: left;
+    cursor: pointer;
+}
+
+.turno:hover {
+    filter: brightness(0.96);
+}
+
+.turno:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
 }
 
 .turno--am {
@@ -105,29 +252,2177 @@
     border-left-color: var(--color-am);
 }
 
+.turno--dia {
+    background-color: var(--color-dia-fondo);
+    border-left-color: var(--color-dia);
+}
+
 .turno--pm {
     background-color: var(--color-pm-fondo);
     border-left-color: var(--color-pm);
 }
 
-.turno__puesto {
-    font-size: 0.85rem;
+/* Con un filtro activo, los turnos de otras jornadas se ven apagados */
+.turno--atenuado {
+    opacity: 0.35;
 }
 
+.turno--descanso {
+    justify-content: center;
+    background-color: var(--color-descanso-fondo);
+    border-left-color: var(--color-descanso);
+    color: var(--color-descanso);
+}
+
+.turno--ausencia {
+    justify-content: center;
+    background-color: var(--color-ausencia-fondo);
+    border-left-color: var(--color-ausencia);
+    color: var(--color-ausencia);
+}
+
+/* Nombre del puesto: máximo 2 líneas, lo demás se corta con "…" */
+.turno__puesto {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.8rem;
+    line-height: 1.25;
+}
+
+/* En 12 horas el horario es más largo: si no cabe, pasa a una segunda línea */
 .turno__hora {
-    font-size: 0.78rem;
+    font-size: 0.72rem;
+    line-height: 1.3;
     color: var(--color-texto-suave);
 }
 
-/* Celda Vacia */
+/* CELDA VACÍA (es un botón) */
 
 .celda-vacia {
     display: flex;
     justify-content: center;
     align-items: center;
+    width: 100%;
     min-height: 52px;
     border: 1px dashed var(--color-borde);
     border-radius: 8px;
+    background-color: transparent;
+    font-family: inherit;
     font-size: 0.75rem;
     color: var(--color-texto-suave);
+    cursor: pointer;
+}
+
+.celda-vacia:hover {
+    border-color: var(--color-primario);
+    color: var(--color-primario);
+    background-color: var(--color-primario-suave);
+}
+
+.celda-vacia:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* DIÁLOGO (ventana emergente) */
+
+.dialogo {
+    width: min(440px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radio);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    color: var(--color-texto);
+}
+
+.dialogo::backdrop {
+    background-color: rgba(29, 29, 29, 0.5);
+}
+
+.dialogo__titulo {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.dialogo__subtitulo {
+    margin: 4px 0 0;
+    color: var(--color-texto-suave);
+}
+
+.dialogo__acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: var(--espacio);
+    border-top: 1px solid var(--color-borde);
+}
+
+.dialogo--ancho {
+    width: min(640px, calc(100% - 32px));
+}
+
+.contadores--sin-borde {
+    padding: 0;
+    border-bottom: 0;
+}
+
+/* HORARIOS que usará el generador (en la ventana del borrador) */
+
+.horarios-usados__lista {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.horarios-usados__item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--color-borde);
+    border-radius: 6px;
+    background-color: var(--color-fondo);
+    font-size: 0.8rem;
+}
+
+.horarios-usados__item strong {
+    font-size: 0.85rem;
+}
+
+.horarios-usados__item--am  { border-left-color: var(--color-am); }
+.horarios-usados__item--dia { border-left-color: var(--color-dia); }
+.horarios-usados__item--pm  { border-left-color: var(--color-pm); }
+
+@media (max-width: 480px) {
+    .horarios-usados__lista {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* AVISOS del generador */
+
+.avisos__titulo {
+    margin: 0 0 8px;
+    font-size: 0.95rem;
+}
+
+.avisos__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 300px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.aviso {
+    padding: 8px 12px;
+    border-left: 3px solid var(--color-borde);
+    border-radius: 6px;
+    background-color: var(--color-fondo);
+    font-size: 0.85rem;
+}
+
+.aviso--error {
+    border-left-color: var(--color-ausencia);
+    background-color: var(--color-ausencia-fondo);
+}
+
+.aviso--ok {
+    border-left-color: var(--color-exito);
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+    font-weight: 600;
+}
+
+/* FORMULARIO */
+
+.formulario {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio);
+    padding: 24px;
+}
+
+.formulario__grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.formulario__fila {
+    display: flex;
+    gap: 12px;
+}
+
+.formulario__campos-turno {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio);
+}
+
+.formulario__etiqueta {
+    padding: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.formulario__control {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    font: inherit;
+    background-color: var(--color-superficie);
+}
+
+.formulario__control:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 1px;
+    border-color: var(--color-primario);
+}
+
+.formulario__resumen {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--color-texto-suave);
+}
+
+.formulario__resumen output {
+    font-weight: 700;
+    color: var(--color-texto);
+}
+
+.formulario__error {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--color-error);
+}
+
+.formulario__error:empty {
+    display: none;
+}
+
+/* Opciones del tipo de día (Turno, Descanso, Ausencia) */
+
+.opciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.opcion {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-borde);
+    border-radius: 999px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.opcion:has(input:checked) {
+    border-color: var(--color-primario);
+    background-color: var(--color-primario-suave);
+    color: var(--color-primario-oscuro);
+    font-weight: 600;
+}
+
+.opcion input {
+    accent-color: var(--color-primario);
+}
+
+/* BOTONES */
+
+.boton {
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.boton--primario {
+    background-color: var(--color-primario);
+    color: var(--color-superficie);
+}
+
+.boton--primario:hover {
+    background-color: var(--color-primario-oscuro);
+}
+
+.boton--secundario {
+    background-color: var(--color-superficie);
+    border-color: var(--color-borde);
+    color: var(--color-texto);
+}
+
+.boton--secundario:hover {
+    background-color: var(--color-fondo);
+}
+
+/* "Quitar" va a la izquierda, separado de Cancelar y Guardar */
+.boton--peligro {
+    order: -1;
+    margin-right: auto;
+    background-color: var(--color-superficie);
+    border-color: var(--color-ausencia);
+    color: var(--color-ausencia);
+}
+
+.boton--peligro:hover {
+    background-color: var(--color-ausencia-fondo);
+}
+
+.boton:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* MENÚ LATERAL */
+
+.menu__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radio);
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--color-texto-suave);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.menu__item--activo {
+    background-color: var(--color-primario-suave);
+    color: var(--color-primario-oscuro);
+    font-weight: 600;
+}
+
+.menu__item:not(.menu__item--activo):hover {
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+}
+
+.menu__item:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+.menu__icono {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* FILTROS por jornada (botones tipo "pestaña") */
+
+.filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    background-color: var(--color-superficie);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+}
+
+.filtros__boton {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 8px;
+    background-color: transparent;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-texto-suave);
+    cursor: pointer;
+}
+
+.filtros__boton:hover {
+    color: var(--color-texto);
+}
+
+/* El activo se marca con aria-pressed="true" (así también lo anuncia el lector de pantalla) */
+.filtros__boton[aria-pressed="true"] {
+    background-color: var(--color-primario-suave);
+    color: var(--color-primario-oscuro);
+    font-weight: 600;
+}
+
+.filtros__boton:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* RESUMEN de la semana */
+
+/*
+ * Dos columnas: indicadores apilados a la izquierda y horas del equipo a la derecha.
+ * ┌ encabezado ─────────────────────┐
+ * │ sin cubrir  │ horas del equipo  │
+ * │ disponibles │                   │
+ * └─────────────┴───────────────────┘
+ */
+.resumen {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    align-content: start;
+    gap: 12px 24px;
+    padding: var(--espacio) 20px;
+}
+
+.resumen__encabezado {
+    grid-column: 1 / -1; /* ocupa las dos columnas */
+}
+
+.resumen .horas-equipo {
+    grid-column: 2;
+    grid-row: 2 / span 2; /* al lado de los dos indicadores */
+}
+
+/* REGLAS DE LA SEMANA: ocupa todo el ancho, debajo de lo demás */
+
+.reglas {
+    grid-column: 1 / -1;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-borde);
+}
+
+.reglas__titulo {
+    margin: 0 0 8px;
+    font-size: 0.85rem;
+}
+
+.reglas__grupos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    align-items: start;
+    gap: 8px;
+}
+
+/* <details> es un acordeón nativo: <summary> es lo que se ve cerrado */
+.regla {
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    font-size: 0.85rem;
+}
+
+.regla summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.regla summary:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+.regla--ok summary {
+    cursor: default;
+    color: var(--color-exito);
+}
+
+.regla__cantidad {
+    min-width: 24px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background-color: var(--color-ausencia-fondo);
+    color: var(--color-ausencia);
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+.regla--ok .regla__cantidad {
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+}
+
+.regla__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 200px;
+    margin: 0;
+    padding: 0 12px 10px 28px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+    color: var(--color-texto-suave);
+}
+
+.resumen__antetitulo {
+    margin: 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-texto-suave);
+}
+
+.resumen__titulo {
+    margin: 2px 0 0;
+    font-size: 1.1rem;
+}
+
+/* Cuadro con un número grande */
+.indicador {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 14px var(--espacio);
+    border-radius: var(--radio);
+    background-color: var(--color-fondo);
+}
+
+.indicador__titulo {
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+.indicador__numero {
+    grid-row: span 2;
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.indicador__detalle {
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}
+
+.indicador--alerta {
+    background-color: var(--color-ausencia-fondo);
+}
+
+.indicador--alerta .indicador__numero,
+.indicador--alerta .indicador__detalle {
+    color: var(--color-ausencia);
+}
+
+.indicador--ok {
+    background-color: var(--color-exito-fondo);
+}
+
+.indicador--ok .indicador__numero,
+.indicador--ok .indicador__detalle {
+    color: var(--color-exito);
+}
+
+/* Horas del equipo: una barra por persona */
+
+.horas-equipo__encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 4px 0 8px;
+}
+
+.horas-equipo__titulo {
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.horas-equipo__meta {
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}
+
+/* Tantas columnas de ~200px como quepan; si no caben todos, scroll vertical */
+.horas-equipo__lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px 24px;
+    max-height: 230px;
+    margin: 0;
+    padding: 0 4px 0 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.horas-equipo__fila {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    font-size: 0.8rem;
+}
+
+.horas-equipo__nombre {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.horas-equipo__valor {
+    font-weight: 700;
+}
+
+/* <meter> es la barra nativa de HTML para "cuánto de un total" */
+.horas-equipo__barra {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 6px;
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-borde);
+}
+
+.horas-equipo__barra::-webkit-meter-bar {
+    height: 6px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-borde);
+}
+
+.horas-equipo__barra::-webkit-meter-optimum-value {
+    border-radius: 999px;
+    background: var(--color-primario);
+}
+
+.horas-equipo__barra::-moz-meter-bar {
+    border-radius: 999px;
+    background: var(--color-primario);
+}
+
+/* Si alguien pasa la meta, número y barra en rojo */
+.horas-equipo__fila--exceso .horas-equipo__valor {
+    color: var(--color-ausencia);
+}
+
+.horas-equipo__fila--exceso .horas-equipo__barra::-webkit-meter-optimum-value {
+    background: var(--color-ausencia);
+}
+
+.horas-equipo__fila--exceso .horas-equipo__barra::-moz-meter-bar {
+    background: var(--color-ausencia);
+}
+
+/* PANEL DE DETALLE: un <dialog> pegado a la derecha, de alto completo */
+
+.panel {
+    position: fixed;
+    inset: 0 0 0 auto; /* arriba, derecha y abajo en 0: pegado a la derecha */
+    width: min(400px, 100%);
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+    background-color: var(--color-superficie);
+    color: var(--color-texto);
+}
+
+.panel[open] {
+    display: flex;
+    flex-direction: column;
+    animation: panel-entrar 0.2s ease-out;
+}
+
+.panel::backdrop {
+    background-color: rgba(29, 29, 29, 0.35);
+}
+
+@keyframes panel-entrar {
+    from { transform: translateX(40px); opacity: 0; }
+    to   { transform: translateX(0);    opacity: 1; }
+}
+
+/* Quien pide "menos movimiento" en su equipo no ve la animación */
+@media (prefers-reduced-motion: reduce) {
+    .panel[open] { animation: none; }
+}
+
+.panel__encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0 24px;
+    padding: 20px 0 16px;
+    border-bottom: 1px solid var(--color-borde);
+}
+
+.panel__antetitulo {
+    margin: 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-primario);
+}
+
+.panel__titulo {
+    margin: 4px 0 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.panel__fecha {
+    margin: 2px 0 0;
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+.panel__cerrar {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background-color: transparent;
+    font-size: 1.6rem;
+    line-height: 1;
+    color: var(--color-texto-suave);
+    cursor: pointer;
+}
+
+.panel__cerrar:hover {
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+}
+
+.panel__cerrar:focus-visible {
+    outline: 2px solid var(--color-primario);
+}
+
+/* El contenido hace scroll si no cabe; el encabezado queda fijo */
+.panel__cuerpo {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px 24px 28px;
+    overflow-y: auto;
+}
+
+/* Persona en grande (también en celular, donde la tabla oculta el avatar) */
+.persona--grande .avatar {
+    display: grid;
+    width: 52px;
+    height: 52px;
+    font-size: 1rem;
+}
+
+.persona--grande .persona__nombre {
+    font-size: 1.05rem;
+    font-weight: 600;
+    white-space: normal;
+}
+
+.persona--grande .persona__detalle {
+    display: block;
+}
+
+/* Tarjeta del turno, con el color de su jornada */
+.panel__tarjeta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 18px;
+    border-left: 5px solid var(--color-borde);
+    border-radius: var(--radio);
+    background-color: var(--color-fondo);
+}
+
+.panel__tarjeta--am  { border-left-color: var(--color-am);       background-color: var(--color-am-fondo); }
+.panel__tarjeta--dia { border-left-color: var(--color-dia);      background-color: var(--color-dia-fondo); }
+.panel__tarjeta--pm  { border-left-color: var(--color-pm);       background-color: var(--color-pm-fondo); }
+.panel__tarjeta--ausencia { border-left-color: var(--color-ausencia); background-color: var(--color-ausencia-fondo); }
+
+.panel__tarjeta-etiqueta {
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}
+
+.panel__tarjeta-puesto {
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.panel__tarjeta--am .panel__tarjeta-puesto  { color: var(--color-primario-oscuro); }
+.panel__tarjeta--dia .panel__tarjeta-puesto { color: var(--color-dia); }
+.panel__tarjeta--pm .panel__tarjeta-puesto  { color: var(--color-pm); }
+.panel__tarjeta--ausencia .panel__tarjeta-puesto { color: var(--color-ausencia); }
+
+.panel__tarjeta-horario {
+    font-size: 1rem;
+}
+
+.panel__seccion {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background-color: var(--color-fondo);
+}
+
+.panel__subtitulo {
+    margin: 0 0 4px;
+    font-size: 0.95rem;
+}
+
+.panel__ayuda {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--color-texto-suave);
+}
+
+.panel__botones {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+/* Botones uno al lado del otro (Cancelar / Marcar ausencia) */
+.panel__botones--fila {
+    flex-direction: row;
+}
+
+.panel__botones--fila .boton {
+    flex: 1;
+}
+
+/* Lista numerada de actividades */
+.actividades {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--color-borde);
+    list-style: none;
+    counter-reset: actividad;
+}
+
+.actividades li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    counter-increment: actividad;
+}
+
+/* El número en un cuadrito, como en el diseño */
+.actividades li::before {
+    content: counter(actividad);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background-color: var(--color-primario-suave);
+    color: var(--color-primario-oscuro);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.actividades .actividades__vacio {
+    color: var(--color-texto-suave);
+    font-style: italic;
+}
+
+.actividades .actividades__vacio::before {
+    content: none;
+}
+
+/* Dos cuadritos: Horario y Jornada */
+.datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.datos__item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: var(--color-superficie);
+}
+
+.datos__etiqueta {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.datos__valor {
+    font-size: 0.8rem;
+    color: var(--color-texto-suave);
+}
+
+/* Candidatos para reemplazo: cada uno es un botón */
+.candidatos {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 280px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.candidato {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    background-color: var(--color-superficie);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.candidato:hover {
+    border-color: var(--color-primario);
+    background-color: var(--color-primario-suave);
+}
+
+.candidato:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 1px;
+}
+
+.candidato .avatar {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    font-size: 0.7rem;
+}
+
+.candidato__texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 0.85rem;
+}
+
+.candidato__detalle {
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}
+
+/* Reglas de la persona: verde si todo bien, rojo si no */
+.panel__reglas {
+    padding: 12px 16px;
+    border-radius: var(--radio);
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+    font-size: 0.8rem;
+}
+
+.panel__reglas strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+.panel__reglas ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+.panel__reglas--error {
+    background-color: var(--color-ausencia-fondo);
+    color: var(--color-ausencia);
+}
+
+/* Botones extra */
+.boton--bloque {
+    width: 100%;
+}
+
+.boton--alerta {
+    background-color: var(--color-ausencia-fondo);
+    color: var(--color-ausencia);
+}
+
+.boton--alerta:hover {
+    background-color: #fbd9d5;
+}
+
+/* VENTANA DE MENSAJE (avisar / confirmar) */
+
+.dialogo--mensaje {
+    width: min(400px, calc(100% - 32px));
+}
+
+.mensaje {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 28px 24px 20px;
+    text-align: center;
+}
+
+/* Círculo con el ícono; el color cambia según el tipo */
+.mensaje__icono {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--color-primario-suave);
+    color: var(--color-primario-oscuro);
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.dialogo--error .mensaje__icono {
+    background-color: var(--color-ausencia-fondo);
+    color: var(--color-ausencia);
+}
+
+.dialogo--info .mensaje__icono {
+    background-color: var(--color-pm-fondo);
+    color: var(--color-pm);
+}
+
+.mensaje__titulo {
+    margin: 4px 0 0;
+    font-size: 1.15rem;
+}
+
+.mensaje__texto {
+    margin: 0;
+    color: var(--color-texto-suave);
+    line-height: 1.5;
+    white-space: pre-line; /* respeta los saltos de línea (\n) del mensaje */
+}
+
+.mensaje__acciones {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 12px;
+}
+
+.mensaje__acciones .boton {
+    flex: 1;
+}
+
+/* Botón rojo lleno para confirmar algo que no se puede deshacer fácil */
+.boton--peligro-lleno {
+    background-color: var(--color-ausencia);
+    color: var(--color-superficie);
+}
+
+.boton--peligro-lleno:hover {
+    background-color: #912018;
+}
+
+/* TABLERO DE HOY */
+
+/* Los 4 cuadros de arriba en una fila (en pantallas medianas y celular, de a dos) */
+.tablero__indicadores {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: var(--espacio);
+}
+
+.tablero__indicadores .indicador {
+    border: 1px solid var(--color-borde);
+}
+
+/* Cuadro blanco (los que no son alerta ni ok) */
+.indicador--blanco {
+    background-color: var(--color-superficie);
+}
+
+/* Columnas de jornadas a la izquierda, puestos sin cubrir y "no trabajan" a la derecha */
+.tablero__cuerpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+    gap: var(--espacio);
+}
+
+.tablero__jornadas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+}
+
+.tablero__vacio {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 32px var(--espacio);
+    border: 1px dashed var(--color-borde);
+    border-radius: var(--radio);
+    background-color: var(--color-superficie);
+    text-align: center;
+    color: var(--color-texto-suave);
+}
+
+/* Columna de una jornada: borde de arriba con el color de la jornada */
+.jornada {
+    background-color: var(--color-superficie);
+    border: 1px solid var(--color-borde);
+    border-top: 4px solid var(--color-jornada);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra-tarjeta);
+}
+
+/* Cada jornada define sus dos colores y todo lo de adentro los usa */
+.jornada--am  { --color-jornada: var(--color-am);  --color-jornada-fondo: var(--color-am-fondo); }
+.jornada--dia { --color-jornada: var(--color-dia); --color-jornada-fondo: var(--color-dia-fondo); }
+.jornada--pm  { --color-jornada: var(--color-pm);  --color-jornada-fondo: var(--color-pm-fondo); }
+
+.jornada__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--color-borde);
+}
+
+.jornada__titulo {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--color-jornada);
+}
+
+/* Numerito redondo con la cantidad */
+.jornada__cantidad {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background-color: var(--color-jornada-fondo, var(--color-ausencia-fondo));
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-jornada, var(--color-ausencia));
+}
+
+.jornada__rango {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}
+
+.jornada__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 10px;
+    list-style: none;
+}
+
+.jornada__vacio {
+    padding: 12px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+/* Tarjeta de una persona con turno (es un botón: abre el panel del turno) */
+.tarjeta-hoy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px;
+    border: 0;
+    border-left: 3px solid var(--color-jornada);
+    border-radius: 8px;
+    background-color: var(--color-jornada-fondo);
+    font: inherit;
+    color: var(--color-texto);
+    text-align: left;
+    cursor: pointer;
+}
+
+.tarjeta-hoy:hover {
+    filter: brightness(0.96);
+}
+
+.tarjeta-hoy:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* Si su turno ya terminó, la tarjeta se ve más apagada */
+.tarjeta-hoy--termino {
+    opacity: 0.55;
+}
+
+.tarjeta-hoy .avatar {
+    width: 34px;
+    height: 34px;
+    background-color: var(--color-superficie);
+    color: var(--color-jornada);
+}
+
+.tarjeta-hoy__texto {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.tarjeta-hoy__nombre,
+.tarjeta-hoy__puesto {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tarjeta-hoy__nombre {
+    font-size: 0.85rem;
+}
+
+.tarjeta-hoy__puesto {
+    font-size: 0.8rem;
+}
+
+/* Horario y etiqueta en la misma línea; si no caben, la etiqueta baja */
+.tarjeta-hoy__pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    margin-top: 2px;
+}
+
+.tarjeta-hoy__hora {
+    font-size: 0.72rem;
+    color: var(--color-texto-suave);
+}
+
+.tarjeta-hoy__estado {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+/* "En turno": verde con un puntico */
+.tarjeta-hoy__estado--ahora {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+}
+
+.tarjeta-hoy__estado--ahora::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+.tarjeta-hoy__estado--termino {
+    background-color: var(--color-descanso-fondo);
+    color: var(--color-descanso);
+}
+
+/* Columna derecha */
+.tablero__lateral {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio);
+}
+
+.tablero__bloque {
+    padding: var(--espacio);
+}
+
+.tablero__subtitulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    font-size: 1rem;
+}
+
+.tablero__ok {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: var(--color-exito-fondo);
+    font-size: 0.85rem;
+    color: var(--color-exito);
+    list-style: none;
+}
+
+.puestos-libres {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.puesto-libre {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    border-left: 3px solid var(--color-ausencia);
+    border-radius: 8px;
+    background-color: var(--color-ausencia-fondo);
+    font-size: 0.85rem;
+}
+
+.puesto-libre__zona {
+    font-size: 0.72rem;
+    color: var(--color-texto-suave);
+}
+
+.no-trabajan {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.no-trabajan__titulo {
+    margin: 0 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-texto-suave);
+}
+
+.no-trabajan__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Fila de una persona que no trabaja (botón: abre el formulario de ese día) */
+.persona-dia {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 8px;
+    background-color: var(--color-fondo);
+    font: inherit;
+    font-size: 0.82rem;
+    color: var(--color-texto);
+    text-align: left;
+    cursor: pointer;
+}
+
+.persona-dia:hover {
+    filter: brightness(0.96);
+}
+
+.persona-dia:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+.persona-dia__nombre {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.persona-dia__detalle {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-texto-suave);
+}
+
+.persona-dia--ausencia {
+    background-color: var(--color-ausencia-fondo);
+}
+
+.persona-dia--ausencia .persona-dia__detalle {
+    color: var(--color-ausencia);
+}
+
+.persona-dia--descanso {
+    background-color: var(--color-descanso-fondo);
+}
+
+/* Pantallas medianas: la columna derecha pasa debajo de las jornadas */
+@media (max-width: 1200px) {
+    .tablero__indicadores {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tablero__cuerpo {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tablero__lateral {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        align-items: start;
+    }
+}
+
+/* ============================================================
+   EQUIPOS: SESIÓN, INGRESO, PRÉSTAMOS Y ADMINISTRACIÓN
+   ============================================================ */
+
+/* Barra de arriba: equipo, usuario y "Salir", pegados a la derecha */
+.sesion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    color: var(--color-superficie);
+}
+
+.sesion__equipo {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.7rem;
+    line-height: 1.2;
+}
+
+.sesion__equipo-etiqueta {
+    opacity: 0.8;
+}
+
+.sesion__equipo-nombre {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+/* Selector de equipo del admin, sobre el fondo rosado */
+.sesion__selector {
+    padding: 3px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 6px;
+    background-color: var(--color-primario-oscuro);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-superficie);
+}
+
+.sesion__avatar {
+    width: 32px;
+    height: 32px;
+    background-color: var(--color-superficie);
+    color: var(--color-primario-oscuro);
+}
+
+.sesion__texto {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.sesion__nombre {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.sesion__rol {
+    font-size: 0.72rem;
+    opacity: 0.85;
+}
+
+.sesion__salir {
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 999px;
+    background-color: transparent;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-superficie);
+    cursor: pointer;
+}
+
+.sesion__salir:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.sesion__salir:focus-visible,
+.sesion__selector:focus-visible {
+    outline: 2px solid var(--color-superficie);
+    outline-offset: 2px;
+}
+
+/* Pantalla de ingreso: una tarjeta centrada */
+.ingreso {
+    display: grid;
+    place-items: center;
+    min-height: calc(100dvh - 50px);
+    padding: 24px 16px;
+}
+
+.ingreso__tarjeta {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 380px;
+    padding: 28px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background-color: var(--color-superficie);
+    box-shadow: var(--sombra-tarjeta);
+}
+
+.ingreso__titulo {
+    margin: 0;
+    font-size: 1.35rem;
+}
+
+.ingreso__ayuda {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+.ingreso__demo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--color-borde);
+}
+
+.ingreso__demo-titulo {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-primario);
+}
+
+.ingreso__usuarios {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ingreso__usuario {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    background-color: var(--color-fondo);
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--color-texto);
+    text-align: left;
+    cursor: pointer;
+}
+
+.ingreso__usuario span {
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}
+
+.ingreso__usuario:hover {
+    border-color: var(--color-primario);
+    background-color: var(--color-primario-suave);
+}
+
+.ingreso__usuario:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* Botón que se ve como enlace ("Borrar datos de prueba") */
+.ingreso__enlace {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--color-primario-oscuro);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.ingreso__enlace:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+/* Numerito del menú (préstamos por responder) */
+.menu__contador {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: 999px;
+    background-color: var(--color-primario);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--color-superficie);
+}
+
+/* Día que es de otro equipo: solo se muestra, en ámbar */
+.turno--externo {
+    justify-content: center;
+    background-color: var(--color-externo-fondo);
+    border-left-color: var(--color-externo);
+    color: var(--color-externo);
+}
+
+/* Persona de otro equipo sin nada aquí ese día: no se puede programar */
+.celda-bloqueada {
+    display: grid;
+    place-items: center;
+    min-height: 52px;
+    border-radius: 8px;
+    background-color: var(--color-fondo);
+    color: var(--color-texto-suave);
+}
+
+/* Fila de una persona de otro equipo (prestada o trasladada) */
+.fila-visitante .persona__detalle {
+    color: var(--color-externo);
+    font-weight: 600;
+}
+
+.persona-dia--externo {
+    background-color: var(--color-externo-fondo);
+}
+
+.persona-dia--externo .persona-dia__detalle {
+    color: var(--color-externo);
+}
+
+/* Panel: personas de otros equipos que se pueden pedir prestadas */
+.panel__prestamo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--color-borde);
+}
+
+.panel__subtitulo--chico {
+    font-size: 0.85rem;
+}
+
+.candidato--prestamo .candidato__texto {
+    flex: 1;
+}
+
+.candidato__accion {
+    flex-shrink: 0;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: var(--color-externo-fondo);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-externo);
+}
+
+/* Vista Préstamos: dos columnas (en pantallas chicas, una) */
+.prestamos__cuerpo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    align-items: start;
+    gap: var(--espacio);
+}
+
+.prestamos__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.prestamos__vacio {
+    padding: 12px;
+    border-radius: 8px;
+    background-color: var(--color-fondo);
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+.prestamo {
+    padding: 12px 14px;
+    border: 1px solid var(--color-borde);
+    border-left: 3px solid var(--color-externo);
+    border-radius: 8px;
+}
+
+.prestamo--aprobado {
+    border-left-color: var(--color-exito);
+}
+
+.prestamo--rechazado {
+    border-left-color: var(--color-descanso);
+    opacity: 0.75;
+}
+
+.prestamo__encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.prestamo__detalle {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    color: var(--color-texto-suave);
+}
+
+.prestamo__estado {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.prestamo__estado--pendiente {
+    background-color: var(--color-externo-fondo);
+    color: var(--color-externo);
+}
+
+.prestamo__estado--aprobado {
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+}
+
+.prestamo__estado--rechazado {
+    background-color: var(--color-descanso-fondo);
+    color: var(--color-descanso);
+}
+
+.prestamo__botones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+/* Vista Administración: la tabla arriba a lo ancho y los dos formularios debajo */
+.admin__cuerpo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: start;
+    gap: var(--espacio);
+}
+
+.admin__equipos {
+    grid-column: 1 / -1;
+}
+
+.admin__tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.admin__tabla th,
+.admin__tabla td {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--color-borde);
+    text-align: left;
+}
+
+.admin__tabla thead th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-texto-suave);
+}
+
+.admin__tabla td:last-child {
+    text-align: right;
+}
+
+.admin__viendo {
+    margin-top: 0;
+    vertical-align: middle;
+}
+
+.boton--chico {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+}
+
+/* ============================================================
+   PERSONAL Y PUESTOS (gestion.js)
+   ============================================================ */
+
+/* Dos tarjetas lado a lado; en pantallas angostas, una debajo de la otra */
+.gestion__cuerpo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    align-items: start;
+    gap: var(--espacio);
+}
+
+.gestion__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.gestion__encabezado .tablero__subtitulo {
+    margin: 0;
+}
+
+.gestion__botones {
+    display: flex;
+    gap: 6px;
+}
+
+.gestion__herramientas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+
+.gestion__herramientas .formulario__control {
+    flex: 1;
+    min-width: 180px;
+}
+
+/* Casilla con su texto al lado */
+.gestion__check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.gestion__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 560px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+/* Fila de una persona (botón: abre la ventana para editarla) */
+.gestion-fila {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    background-color: var(--color-superficie);
+    font: inherit;
+    color: var(--color-texto);
+    text-align: left;
+    cursor: pointer;
+}
+
+.gestion-fila:hover {
+    border-color: var(--color-primario);
+    background-color: var(--color-primario-suave);
+}
+
+.gestion-fila:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 1px;
+}
+
+.gestion-fila--inactiva {
+    opacity: 0.6;
+}
+
+.gestion-fila .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.7rem;
+}
+
+.gestion-fila__texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 0.85rem;
+}
+
+.gestion-fila__texto strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.gestion-fila__detalle {
+    overflow: hidden;
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.gestion-fila__detalle--aviso {
+    color: var(--color-externo);
+}
+
+.gestion-fila__chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    max-width: 45%;
+}
+
+/* Etiquetas pequeñas */
+.chip {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.chip--restriccion {
+    overflow: hidden;
+    max-width: 100%;
+    background-color: var(--color-ausencia-fondo);
+    color: var(--color-ausencia);
+    text-overflow: ellipsis;
+}
+
+.chip--inactiva,
+.chip--vacio {
+    background-color: var(--color-descanso-fondo);
+    color: var(--color-descanso);
+}
+
+.chip--fijo {
+    background-color: var(--color-pm-fondo);
+    color: var(--color-pm);
+}
+
+.chip--neutro {
+    background-color: var(--color-dia-fondo);
+    color: var(--color-dia);
+}
+
+/* Zonas con sus puestos */
+.gestion__zonas {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.gestion-zona {
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+}
+
+.gestion-zona__encabezado {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--color-borde);
+    background-color: var(--color-fondo);
+    border-radius: 8px 8px 0 0;
+}
+
+.gestion-zona__cantidad {
+    flex: 1;
+    font-size: 0.75rem;
+    color: var(--color-texto-suave);
+}
+
+.gestion-zona__puestos {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+}
+
+.gestion-zona__vacio {
+    padding: 8px;
+    font-size: 0.8rem;
+    color: var(--color-texto-suave);
+}
+
+.gestion-puesto {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 6px;
+    background-color: transparent;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--color-texto);
+    text-align: left;
+    cursor: pointer;
+}
+
+.gestion-puesto:hover {
+    background-color: var(--color-primario-suave);
+}
+
+.gestion-puesto:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 1px;
+}
+
+/* Ventana de persona: casillas de puestos agrupadas por zona */
+.gestion__casillas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    max-height: 260px;
+    padding: 10px;
+    overflow-y: auto;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+}
+
+.gestion__grupo-casillas {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.gestion__grupo-casillas legend {
+    margin-bottom: 2px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-texto-suave);
+}
+
+.opciones--columna {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.gestion__textarea {
+    min-height: 110px;
+    resize: vertical;
+    font-family: inherit;
+}
+
+/* CELULAR: va al final para que gane sobre las reglas de arriba */
+
+@media (max-width: 768px) {
+    .avatar,
+    .persona__detalle {
+        display: none;
+    }
+
+    /* Los filtros en una sola fila que se desliza de lado */
+    .filtros {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    .filtros__boton {
+        white-space: nowrap;
+    }
+
+    /* El resumen en una sola columna: todo apilado */
+    .resumen {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .resumen .horas-equipo {
+        grid-column: auto;
+        grid-row: auto;
+    }
+
+    /* Tablero: las jornadas una debajo de la otra y los cuadros de a dos */
+    .tablero__jornadas {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Barra de arriba en celular: sin el nombre del usuario (queda el equipo y "Salir") */
+    .topbar__titulo,
+    .sesion__texto {
+        display: none;
+    }
+
+    .sesion {
+        gap: 8px;
+    }
 }

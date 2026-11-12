@@ -3,110 +3,640 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Programación de turnos del personal de limpieza de COMFAMA">
+    <title>Gestión de Turnos | COMFAMA</title>
+
+    <link rel="icon" href="assets/favicon/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32x32.png">
+    <link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+    <link rel="manifest" href="assets/favicon/site.webmanifest">
+
     <link rel="stylesheet" href="css/variables.css">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/layout.css">
     <link rel="stylesheet" href="css/componentes.css">
 
-    <title>Gestion de Turnos | COMFAMA </title>
+    <script src="js/config.js" defer></script>
+    <script src="js/horas.js" defer></script>
+    <script src="js/fechas.js" defer></script>
+    <script src="js/data.js" defer></script>
+    <script src="js/personal.js" defer></script>
+    <!-- Modo demo: los datos de prueba de los equipos (desaparece cuando haya backend) -->
+    <script src="js/demo.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/generador.js" defer></script>
+    <script src="js/dialogos.js" defer></script>
+    <!-- La app, en partes. El orden importa: estado primero, app.js (que conecta todo) al final -->
+    <script src="js/estado.js" defer></script>
+    <script src="js/calculos.js" defer></script>
+    <script src="js/calendario.js" defer></script>
+    <script src="js/generar.js" defer></script>
+    <script src="js/panel.js" defer></script>
+    <script src="js/formulario.js" defer></script>
+    <script src="js/tablero.js" defer></script>
+    <script src="js/prestamos.js" defer></script>
+    <script src="js/admin.js" defer></script>
+    <script src="js/gestion.js" defer></script>
+    <script src="js/sesion.js" defer></script>
+    <script src="js/app.js" defer></script>
 </head>
 <body>
-    
+
     <header class="topbar">
-        <img class="topbar__logo" src="assets/img/logo-comfama.webp" alt="Logo comfama">
-        <h1 class="topbar__titulo">Gestion de Turnos</h1>
+        <img class="topbar__logo" src="assets/img/logo-comfama.webp" alt="COMFAMA">
+        <h1 class="topbar__titulo">Gestión de Turnos</h1>
+
+        <!-- Quién entró y qué equipo ve. Solo se muestra con la sesión abierta (sesion.js) -->
+        <div id="sesion" class="sesion" hidden>
+            <!-- El admin elige el equipo; el líder solo ve el nombre del suyo -->
+            <label class="sesion__equipo">
+                <span class="sesion__equipo-etiqueta">Equipo</span>
+                <select id="selector-equipo" class="sesion__selector" hidden></select>
+                <span id="nombre-equipo" class="sesion__equipo-nombre"></span>
+            </label>
+            <span id="sesion-avatar" class="avatar sesion__avatar" aria-hidden="true"></span>
+            <span class="sesion__texto">
+                <span id="sesion-nombre" class="sesion__nombre"></span>
+                <span id="sesion-rol" class="sesion__rol"></span>
+            </span>
+            <button type="button" id="btn-salir" class="sesion__salir">Salir</button>
+        </div>
     </header>
+
+    <!-- La app. Queda oculta hasta confirmar la sesión; sin sesión, sesion.js manda a ingreso.html -->
+    <div id="app-principal" class="app" hidden>
+
+    <!-- MENÚ LATERAL: las secciones de la app -->
+    <nav class="menu" aria-label="Secciones">
+        <!-- El "#" de la dirección dice qué vista se ve (lo maneja mostrarVista en sesion.js) -->
+        <a class="menu__item menu__item--activo" href="#calendario" data-vista="calendario" aria-current="page">
+            <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            Calendario
+        </a>
+        <a class="menu__item" href="#tablero" data-vista="tablero">
+            <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="10" rx="1.5"/></svg>
+            Tablero de hoy
+        </a>
+        <a class="menu__item" href="#prestamos" data-vista="prestamos">
+            <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+            Préstamos
+            <!-- Cuántas solicitudes esperan respuesta -->
+            <span id="menu-prestamos-pendientes" class="menu__contador" hidden></span>
+        </a>
+        <a class="menu__item" href="#gestion" data-vista="gestion">
+            <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+            Personal y puestos
+        </a>
+        <a id="menu-admin" class="menu__item" href="#admin" data-vista="admin" hidden>
+            <svg class="menu__icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/></svg>
+            Administración
+        </a>
+    </nav>
 
     <main class="contenido" id="app">
 
-        <section class="calendario" aria-labelledby="titulo-calendario">
+        <section id="vista-calendario" class="calendario" aria-labelledby="titulo-calendario">
 
-            <section class="calendario__encabezado">
+            <div class="calendario__encabezado">
 
-                <section>
-                    <p class="calendario__antetitulo">Planificacion semanal</p>
+                <div>
+                    <p class="calendario__antetitulo">Planificación semanal</p>
                     <h2 id="titulo-calendario">Calendario de turnos</h2>
-                </section>
+                    <p class="calendario__descripcion">Organiza al equipo y mantén todos los puestos cubiertos.</p>
+                </div>
+
+                <div class="calendario__acciones">
+                    <button type="button" id="btn-generar-semana" class="boton boton--primario">Generar semana siguiente</button>
+                </div>
+
+            </div>
+
+            <div class="calendario__barra">
+
+                <!-- Filtro por jornada: aria-pressed dice cuál está activo -->
+                <div class="filtros" role="group" aria-label="Filtrar por jornada">
+                    <button type="button" class="filtros__boton" data-jornada="TODOS" aria-pressed="true">Todos</button>
+                    <button type="button" class="filtros__boton" data-jornada="AM" aria-pressed="false">Equipo AM</button>
+                    <button type="button" class="filtros__boton" data-jornada="DIA" aria-pressed="false">Equipo día</button>
+                    <button type="button" class="filtros__boton" data-jornada="PM" aria-pressed="false">Equipo PM</button>
+                </div>
 
                 <nav class="semana" aria-label="Cambiar de semana">
-                    <button type="button" class="semana__boton" aria-label="Semana anterior">&lt;</button>
-                    <span class="semana__rango">2 - 8 nov 2026</span>
-                    <button type="button" class="semana__boton" aria-label="Semana siguiente">&gt;</button>
+                    <button type="button" id="btn-semana-anterior" class="semana__boton" aria-label="Semana anterior">&lt;</button>
+                    <span id="rango-semana" class="semana__rango" aria-live="polite"></span>
+                    <button type="button" id="btn-semana-siguiente" class="semana__boton" aria-label="Semana siguiente">&gt;</button>
                 </nav>
 
-            </section>
+            </div>
 
-            <section class="tabla-contenedor">
-                <table class="tabla-turnos">
-                    <caption class="sr-only">Turnos asignados por persona y dia de la semana</caption>
+            <div class="calendario__cuerpo">
 
-                    <thead>
-                        <tr>
-                            <th scope="col">Persona</th>
-                            <th scope="col">Lun 2</th>
-                            <th scope="col">Mar 3</th>
-                            <th scope="col">Mie 4</th>
-                            <th scope="col">Jue 5</th>
-                            <th scope="col">Vie 6</th>
-                            <th scope="col">Sab 7</th>
-                            <th scope="col">Dom 8</th>
+                <div class="tarjeta">
+                    <ul id="contadores" class="contadores"></ul>
 
-                        </tr>
-                    </thead>
+                    <div class="tabla-contenedor">
+                        <table class="tabla-turnos">
+                            <caption class="sr-only">Turnos asignados por persona y día de la semana</caption>
+                            <thead>
+                                <tr id="encabezado-calendario"></tr>
+                            </thead>
+                            <tbody id="cuerpo-calendario"></tbody>
+                        </table>
+                    </div>
+                </div>
 
-                    <tbody>
-                        <tr>
-                            <th scope="row">Ana Pérez Gómez</th>
-                            <td>
-                                <section class="turno turno--am">
-                                    <strong class="turno__puesto">Hidrolavado</strong>
-                                    <span class="turno__hora">6:00 - 14:30</span>
-                                </section>
-                            </td>
+                <!-- RESUMEN de la semana: lo llena app.js -->
+                <aside class="resumen tarjeta" aria-labelledby="resumen-titulo">
+                    <header class="resumen__encabezado">
+                        <p class="resumen__antetitulo">Resumen</p>
+                        <h3 id="resumen-titulo" class="resumen__titulo">Esta semana</h3>
+                    </header>
 
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                        </tr>
+                    <div id="resumen-sin-cubrir" class="indicador"></div>
+                    <div id="resumen-disponibles" class="indicador"></div>
 
-                        <tr>
-                            <th scope="row">Carlos Ruiz Mejía</th>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td>
-                                <section class="turno turno--am">
-                                    <strong class="turno__puesto">Gimnasio PM</strong>
-                                    <span class="turno__hora">6:00 - 14:30</span>
-                                </section>
-                            </td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                            <td><span class="celda-vacia">Sin asignar</span></td>
-                      
-                        </tr>
+                    <div class="horas-equipo">
+                        <div class="horas-equipo__encabezado">
+                            <h4 class="horas-equipo__titulo">Horas del equipo</h4>
+                            <span id="resumen-meta" class="horas-equipo__meta"></span>
+                        </div>
+                        <ul id="resumen-horas" class="horas-equipo__lista"></ul>
+                    </div>
 
-                    </tbody>
+                    <!-- Reglas de la semana: avisos agrupados, se abren con un clic -->
+                    <div class="reglas">
+                        <h4 class="reglas__titulo">Reglas de la semana</h4>
+                        <div id="resumen-reglas" class="reglas__grupos"></div>
+                    </div>
+                </aside>
 
-                </table>
+            </div>
 
-            </section>
+        </section>
 
+        <!-- TABLERO DE HOY: lo que pasa en un solo día. Lo llena tablero.js -->
+        <section id="vista-tablero" class="tablero" aria-labelledby="titulo-tablero" hidden>
+
+            <div class="calendario__encabezado">
+                <div>
+                    <p class="calendario__antetitulo">Operación diaria</p>
+                    <h2 id="titulo-tablero">Tablero de hoy</h2>
+                    <p id="tablero-fecha" class="calendario__descripcion"></p>
+                </div>
+
+                <nav class="semana" aria-label="Cambiar de día">
+                    <button type="button" id="btn-dia-anterior" class="semana__boton" aria-label="Día anterior">&lt;</button>
+                    <button type="button" id="btn-dia-hoy" class="boton boton--secundario">Hoy</button>
+                    <button type="button" id="btn-dia-siguiente" class="semana__boton" aria-label="Día siguiente">&gt;</button>
+                </nav>
+            </div>
+
+            <!-- 4 cuadros: en turno, ausencias, descansos y puestos sin cubrir -->
+            <div id="tablero-indicadores" class="tablero__indicadores" aria-live="polite">
+                <div class="indicador"></div>
+                <div class="indicador"></div>
+                <div class="indicador"></div>
+                <div class="indicador"></div>
+            </div>
+
+            <div class="tablero__cuerpo">
+                <!-- Una columna por jornada: AM, Día y PM -->
+                <div id="tablero-jornadas" class="tablero__jornadas"></div>
+
+                <aside class="tablero__lateral">
+                    <section class="tarjeta tablero__bloque" aria-labelledby="tablero-sin-cubrir-titulo">
+                        <h3 id="tablero-sin-cubrir-titulo" class="tablero__subtitulo">
+                            Puestos sin cubrir
+                            <span id="tablero-sin-cubrir-cantidad" class="jornada__cantidad"></span>
+                        </h3>
+                        <ul id="tablero-sin-cubrir" class="puestos-libres"></ul>
+                    </section>
+
+                    <section class="tarjeta tablero__bloque" aria-labelledby="tablero-no-trabajan-titulo">
+                        <h3 id="tablero-no-trabajan-titulo" class="tablero__subtitulo">No trabajan</h3>
+                        <div id="tablero-no-trabajan" class="no-trabajan"></div>
+                    </section>
+                </aside>
+            </div>
+
+        </section>
+
+        <!-- PRÉSTAMOS entre equipos: lo llena prestamos.js -->
+        <section id="vista-prestamos" class="prestamos" aria-labelledby="titulo-prestamos" hidden>
+            <div class="calendario__encabezado">
+                <div>
+                    <p class="calendario__antetitulo">Entre equipos</p>
+                    <h2 id="titulo-prestamos">Préstamos</h2>
+                    <p class="calendario__descripcion">Aprueba o rechaza cuando otro líder pide a alguien de tu equipo, y mira lo que pediste.</p>
+                </div>
+            </div>
+
+            <div class="prestamos__cuerpo">
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-recibidos">
+                    <h3 id="titulo-recibidos" class="tablero__subtitulo">
+                        Te piden
+                        <span id="prestamos-recibidos-cantidad" class="jornada__cantidad"></span>
+                    </h3>
+                    <ul id="prestamos-recibidos" class="prestamos__lista"></ul>
+                </section>
+
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-enviados">
+                    <h3 id="titulo-enviados" class="tablero__subtitulo">Pediste</h3>
+                    <ul id="prestamos-enviados" class="prestamos__lista"></ul>
+                </section>
+            </div>
+        </section>
+
+        <!-- PERSONAL Y PUESTOS del equipo: lo llena gestion.js -->
+        <section id="vista-gestion" class="gestion" aria-labelledby="titulo-gestion" hidden>
+            <div class="calendario__encabezado">
+                <div>
+                    <p class="calendario__antetitulo">Tu equipo</p>
+                    <h2 id="titulo-gestion">Personal y puestos</h2>
+                    <p id="gestion-descripcion" class="calendario__descripcion"></p>
+                </div>
+            </div>
+
+            <div class="gestion__cuerpo">
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-gestion-personal">
+                    <div class="gestion__encabezado">
+                        <h3 id="titulo-gestion-personal" class="tablero__subtitulo">
+                            Personal
+                            <span id="gestion-personal-cantidad" class="jornada__cantidad"></span>
+                        </h3>
+                        <button type="button" id="btn-agregar-persona" class="boton boton--primario boton--chico">Agregar persona</button>
+                    </div>
+                    <div class="gestion__herramientas">
+                        <input type="search" id="gestion-buscar" class="formulario__control" placeholder="Buscar por nombre" aria-label="Buscar persona por nombre">
+                        <label class="gestion__check">
+                            <input type="checkbox" id="gestion-inactivos"> Mostrar desactivadas
+                        </label>
+                    </div>
+                    <ul id="gestion-personal" class="gestion__lista"></ul>
+                </section>
+
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-gestion-puestos">
+                    <div class="gestion__encabezado">
+                        <h3 id="titulo-gestion-puestos" class="tablero__subtitulo">Zonas y puestos</h3>
+                        <div class="gestion__botones">
+                            <button type="button" id="btn-agregar-zona" class="boton boton--secundario boton--chico">Agregar zona</button>
+                            <button type="button" id="btn-agregar-puesto" class="boton boton--primario boton--chico">Agregar puesto</button>
+                        </div>
+                    </div>
+                    <div id="gestion-zonas" class="gestion__zonas"></div>
+                </section>
+            </div>
+        </section>
+
+        <!-- ADMINISTRACIÓN (solo admin): lo llena admin.js -->
+        <section id="vista-admin" class="admin" aria-labelledby="titulo-admin" hidden>
+            <div class="calendario__encabezado">
+                <div>
+                    <p class="calendario__antetitulo">Administración</p>
+                    <h2 id="titulo-admin">Equipos y líderes</h2>
+                    <p class="calendario__descripcion">Cada líder del parque tiene su equipo: Limpieza, Jardinería, Guardavidas... Crea equipos y traslada personas de uno a otro.</p>
+                </div>
+            </div>
+
+            <div class="admin__cuerpo">
+                <section class="tarjeta tablero__bloque admin__equipos" aria-labelledby="titulo-admin-equipos">
+                    <h3 id="titulo-admin-equipos" class="tablero__subtitulo">Equipos</h3>
+                    <div class="tabla-contenedor">
+                        <table class="admin__tabla">
+                            <thead>
+                                <tr><th scope="col">Equipo</th><th scope="col">Líder</th><th scope="col">Personas</th><th scope="col"><span class="sr-only">Acciones</span></th></tr>
+                            </thead>
+                            <tbody id="admin-equipos"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-nuevo-equipo">
+                    <h3 id="titulo-nuevo-equipo" class="tablero__subtitulo">Nuevo equipo</h3>
+                    <form id="form-equipo" class="formulario" novalidate>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="equipo-nombre">Nombre del equipo</label>
+                            <input id="equipo-nombre" class="formulario__control" placeholder="Mantenimiento">
+                        </div>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="equipo-lider">Nombre del líder</label>
+                            <input id="equipo-lider" class="formulario__control">
+                        </div>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="equipo-correo">Correo del líder</label>
+                            <input id="equipo-correo" type="email" class="formulario__control" placeholder="nombre@comfama.com.co">
+                        </div>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="equipo-copiar">Zonas y puestos</label>
+                            <select id="equipo-copiar" class="formulario__control"></select>
+                        </div>
+                        <p id="equipo-error" class="formulario__error" role="alert"></p>
+                        <button type="submit" class="boton boton--primario">Crear equipo</button>
+                    </form>
+                </section>
+
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-traslado">
+                    <h3 id="titulo-traslado" class="tablero__subtitulo">Trasladar a una persona</h3>
+                    <form id="form-traslado" class="formulario" novalidate>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="traslado-persona">Persona</label>
+                            <select id="traslado-persona" class="formulario__control"></select>
+                        </div>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="traslado-destino">Nuevo equipo</label>
+                            <select id="traslado-destino" class="formulario__control"></select>
+                        </div>
+                        <p class="panel__ayuda">Sus turnos anteriores se quedan con el equipo de ese momento. Sus restricciones de puesto se borran, porque eran del equipo anterior.</p>
+                        <p id="traslado-error" class="formulario__error" role="alert"></p>
+                        <button type="submit" class="boton boton--primario">Trasladar</button>
+                    </form>
+                </section>
+            </div>
         </section>
 
     </main>
 
+    </div>
 
-    <script src="js/config.js" defer></script>
-    <script src="js/horas.js" defer></script>
-    <script src="js/data.js" defer></script>
-    <script src="js/personal.js" defer></script>
-    <script src="js/api.js" defer></script>
-    <script src="js/app.js" defer></script>
+    <dialog id="dialogo-turno" class="dialogo" aria-labelledby="dialogo-titulo">
+        <form id="form-turno" class="formulario" method="dialog" novalidate>
 
+            <header class="dialogo__encabezado">
+                <h2 id="dialogo-titulo" class="dialogo__titulo">Asignar turno</h2>
+                <p id="dialogo-subtitulo" class="dialogo__subtitulo"></p>
+            </header>
+
+            <fieldset class="formulario__grupo">
+                <legend class="formulario__etiqueta">Tipo de día</legend>
+                <div class="opciones">
+                    <label class="opcion">
+                        <input type="radio" name="tipo" value="TURNO" checked> Turno
+                    </label>
+                    <label class="opcion">
+                        <input type="radio" name="tipo" value="DESCANSO"> Descanso
+                    </label>
+                    <label class="opcion">
+                        <input type="radio" name="tipo" value="AUSENCIA"> Ausencia
+                    </label>
+                </div>
+            </fieldset>
+
+            <div id="campos-turno" class="formulario__campos-turno">
+                <div class="formulario__grupo">
+                    <label class="formulario__etiqueta" for="campo-puesto">Puesto</label>
+                    <select id="campo-puesto" name="puestoId" class="formulario__control" required>
+                        <option value="">Selecciona un puesto…</option>
+                    </select>
+                </div>
+
+                <div class="formulario__fila">
+                    <div class="formulario__grupo">
+                        <label class="formulario__etiqueta" for="campo-inicio">Hora de inicio</label>
+                        <input id="campo-inicio" name="horaInicio" type="time" class="formulario__control" required>
+                    </div>
+                    <div class="formulario__grupo">
+                        <label class="formulario__etiqueta" for="campo-fin">Hora de fin</label>
+                        <input id="campo-fin" name="horaFin" type="time" class="formulario__control" required>
+                    </div>
+                </div>
+
+                <p class="formulario__resumen">
+                    Horas trabajadas: <output id="campo-horas" for="campo-inicio campo-fin">—</output>
+                </p>
+            </div>
+
+            <!-- Solo se ve cuando el tipo de día es "Ausencia" -->
+            <div id="campos-ausencia" class="formulario__grupo" hidden>
+                <label class="formulario__etiqueta" for="campo-tipo-ausencia">Tipo de ausencia</label>
+                <select id="campo-tipo-ausencia" name="tipoAusencia" class="formulario__control" required>
+                    <option value="">Selecciona el tipo…</option>
+                </select>
+            </div>
+
+            <p id="formulario-error" class="formulario__error" role="alert"></p>
+
+            <footer class="dialogo__acciones">
+                <button type="button" id="btn-cancelar" class="boton boton--secundario">Cancelar</button>
+                <button type="submit" class="boton boton--primario">Guardar</button>
+                <button type="button" id="btn-eliminar" class="boton boton--peligro" hidden>Quitar</button>
+            </footer>
+
+        </form>
+    </dialog>
+
+    <!-- PANEL DE DETALLE: se abre al hacer clic en un turno. Lo llena app.js -->
+    <dialog id="panel-turno" class="panel" aria-labelledby="panel-titulo">
+
+        <header class="panel__encabezado">
+            <div>
+                <p class="panel__antetitulo">Detalle del turno</p>
+                <h2 id="panel-titulo" class="panel__titulo"></h2>
+                <p id="panel-fecha" class="panel__fecha"></p>
+            </div>
+            <button type="button" id="btn-panel-cerrar" class="panel__cerrar" aria-label="Cerrar detalle">&times;</button>
+        </header>
+
+        <div class="panel__cuerpo">
+
+            <div id="panel-persona" class="persona persona--grande"></div>
+
+            <!-- Tarjeta con el puesto y el horario (cambia de color según la jornada) -->
+            <div id="panel-tarjeta" class="panel__tarjeta"></div>
+
+            <section id="panel-actividades" class="panel__seccion" aria-labelledby="panel-actividades-titulo">
+                <p class="panel__antetitulo">Actividades del puesto</p>
+                <h3 id="panel-actividades-titulo" class="panel__subtitulo">Qué debe hacer</h3>
+                <ol id="panel-lista-actividades" class="actividades"></ol>
+                <div class="datos">
+                    <div class="datos__item">
+                        <span class="datos__etiqueta">Horario</span>
+                        <span id="panel-horario" class="datos__valor"></span>
+                    </div>
+                    <div class="datos__item">
+                        <span class="datos__etiqueta">Jornada</span>
+                        <span id="panel-jornada" class="datos__valor"></span>
+                    </div>
+                </div>
+            </section>
+
+            <section id="panel-acciones" aria-labelledby="panel-acciones-titulo">
+                <h3 id="panel-acciones-titulo" class="panel__subtitulo">Ajustar asignación</h3>
+                <div class="panel__botones">
+                    <button type="button" id="btn-panel-cambiar" class="boton boton--secundario boton--bloque">Cambiar puesto u horario</button>
+                    <button type="button" id="btn-panel-reemplazo" class="boton boton--secundario boton--bloque">Buscar reemplazo</button>
+                    <button type="button" id="btn-panel-ausencia" class="boton boton--alerta boton--bloque">Marcar ausencia</button>
+                </div>
+            </section>
+
+            <!-- Marcar ausencia: aparece en lugar de los botones de arriba -->
+            <section id="panel-ausencia" class="panel__seccion" aria-labelledby="panel-ausencia-titulo" hidden>
+                <h3 id="panel-ausencia-titulo" class="panel__subtitulo">Marcar ausencia</h3>
+                <p id="panel-ausencia-ayuda" class="panel__ayuda"></p>
+                <label class="formulario__etiqueta" for="panel-tipo-ausencia">Tipo de ausencia</label>
+                <select id="panel-tipo-ausencia" class="formulario__control">
+                    <option value="">Selecciona el tipo…</option>
+                </select>
+                <p id="panel-ausencia-error" class="formulario__error" role="alert"></p>
+                <div class="panel__botones panel__botones--fila">
+                    <button type="button" id="btn-ausencia-cancelar" class="boton boton--secundario">Cancelar</button>
+                    <button type="button" id="btn-ausencia-confirmar" class="boton boton--peligro-lleno">Marcar ausencia</button>
+                </div>
+            </section>
+
+            <!-- Personas que pueden cubrir el puesto ese día -->
+            <section id="panel-reemplazo" class="panel__seccion" aria-labelledby="panel-reemplazo-titulo" hidden>
+                <h3 id="panel-reemplazo-titulo" class="panel__subtitulo">¿Quién puede cubrirlo?</h3>
+                <p id="panel-reemplazo-ayuda" class="panel__ayuda"></p>
+                <ul id="panel-candidatos" class="candidatos"></ul>
+
+                <!-- Personas de otros equipos: solo cuando el puesto quedó sin cubrir por una ausencia -->
+                <div id="panel-prestamo" class="panel__prestamo" hidden>
+                    <h4 class="panel__subtitulo panel__subtitulo--chico">De otros equipos</h4>
+                    <p class="panel__ayuda">Necesitan la autorización de su líder: la solicitud queda pendiente hasta que la apruebe.</p>
+                    <ul id="panel-prestables" class="candidatos"></ul>
+                </div>
+            </section>
+
+            <div id="panel-reglas" class="panel__reglas" role="status"></div>
+
+        </div>
+    </dialog>
+
+    <!-- Resumen del borrador antes de guardar la semana generada -->
+    <dialog id="dialogo-generar" class="dialogo dialogo--ancho" aria-labelledby="generar-titulo">
+        <div class="formulario">
+
+            <header class="dialogo__encabezado">
+                <h2 id="generar-titulo" class="dialogo__titulo">Borrador de la semana siguiente</h2>
+                <p id="generar-subtitulo" class="dialogo__subtitulo"></p>
+            </header>
+
+            <ul id="generar-totales" class="contadores contadores--sin-borde"></ul>
+
+            <div class="horarios-usados">
+                <h3 class="avisos__titulo">Horarios</h3>
+                <p class="panel__ayuda">Los mismos de la semana anterior. Después de guardar puedes cambiar la hora de cualquier persona.</p>
+                <ul id="generar-horarios" class="horarios-usados__lista"></ul>
+            </div>
+
+            <div class="avisos">
+                <h3 id="generar-avisos-titulo" class="avisos__titulo"></h3>
+                <ul id="generar-avisos" class="avisos__lista"></ul>
+            </div>
+
+            <footer class="dialogo__acciones">
+                <button type="button" id="btn-generar-cancelar" class="boton boton--secundario">Cancelar</button>
+                <button type="button" id="btn-generar-guardar" class="boton boton--primario">Guardar y ver la semana</button>
+            </footer>
+
+        </div>
+    </dialog>
+
+    <!-- PERSONA: agregar o editar (gestion.js) -->
+    <dialog id="dialogo-persona" class="dialogo" aria-labelledby="persona-titulo">
+        <form id="form-persona" class="formulario" method="dialog" novalidate>
+            <header class="dialogo__encabezado">
+                <h2 id="persona-titulo" class="dialogo__titulo">Agregar persona</h2>
+                <p id="persona-subtitulo" class="dialogo__subtitulo"></p>
+            </header>
+
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="persona-nombre">Nombre completo</label>
+                <input id="persona-nombre" class="formulario__control" autocomplete="off">
+            </div>
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="persona-correo">Correo</label>
+                <input id="persona-correo" type="email" class="formulario__control" autocomplete="off" placeholder="nombre@comfama.com.co">
+                <p class="panel__ayuda">Será su usuario para entrar a ver su horario. Sin correo no podrá entrar.</p>
+            </div>
+
+            <fieldset class="formulario__grupo">
+                <legend class="formulario__etiqueta">Restricciones de puesto</legend>
+                <div class="opciones opciones--columna">
+                    <label class="opcion"><input type="radio" name="restriccion" value="NINGUNA" checked> Ninguna: puede hacer cualquier puesto</label>
+                    <label class="opcion"><input type="radio" name="restriccion" value="NO_PUEDE"> NO puede hacer algunos puestos</label>
+                    <label class="opcion"><input type="radio" name="restriccion" value="SOLO_PUEDE"> SOLO puede hacer algunos puestos (p. ej. líder o aprendiz)</label>
+                </div>
+            </fieldset>
+            <!-- Los puestos del equipo con una casilla cada uno, agrupados por zona -->
+            <div id="persona-puestos" class="gestion__casillas" hidden></div>
+            <p class="panel__ayuda">Marca solo los puestos. Nunca escribas el motivo: si es médico, es un dato sensible.</p>
+
+            <p id="persona-error" class="formulario__error" role="alert"></p>
+            <footer class="dialogo__acciones">
+                <button type="button" id="btn-persona-cancelar" class="boton boton--secundario">Cancelar</button>
+                <button type="submit" class="boton boton--primario">Guardar</button>
+                <button type="button" id="btn-persona-estado" class="boton boton--peligro" hidden></button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- PUESTO: agregar o editar (gestion.js) -->
+    <dialog id="dialogo-puesto" class="dialogo" aria-labelledby="puesto-titulo">
+        <form id="form-puesto" class="formulario" method="dialog" novalidate>
+            <header class="dialogo__encabezado">
+                <h2 id="puesto-titulo" class="dialogo__titulo">Agregar puesto</h2>
+            </header>
+
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="puesto-nombre">Nombre del puesto</label>
+                <input id="puesto-nombre" class="formulario__control" autocomplete="off" placeholder="Tutucán AM">
+            </div>
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="puesto-zona">Zona</label>
+                <select id="puesto-zona" class="formulario__control"></select>
+            </div>
+            <label class="gestion__check">
+                <input type="checkbox" id="puesto-fijo"> Es fijo: solo lo ocupa una persona (p. ej. líder o aprendiz)
+            </label>
+            <p class="panel__ayuda">Un puesto fijo no cuenta como "sin cubrir" cuando esa persona descansa.</p>
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="puesto-actividades">Actividades</label>
+                <textarea id="puesto-actividades" class="formulario__control gestion__textarea" rows="5" placeholder="Barrer y trapear&#10;Vaciar canecas"></textarea>
+                <p class="panel__ayuda">Una actividad por línea. Las ve quien tenga el turno.</p>
+            </div>
+
+            <p id="puesto-error" class="formulario__error" role="alert"></p>
+            <footer class="dialogo__acciones">
+                <button type="button" id="btn-puesto-cancelar" class="boton boton--secundario">Cancelar</button>
+                <button type="submit" class="boton boton--primario">Guardar</button>
+                <button type="button" id="btn-puesto-quitar" class="boton boton--peligro" hidden>Quitar</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- ZONA: agregar o renombrar (gestion.js) -->
+    <dialog id="dialogo-zona" class="dialogo" aria-labelledby="zona-titulo">
+        <form id="form-zona" class="formulario" method="dialog" novalidate>
+            <header class="dialogo__encabezado">
+                <h2 id="zona-titulo" class="dialogo__titulo">Agregar zona</h2>
+            </header>
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="zona-nombre">Nombre de la zona</label>
+                <input id="zona-nombre" class="formulario__control" autocomplete="off" placeholder="Piscinas">
+            </div>
+            <p id="zona-error" class="formulario__error" role="alert"></p>
+            <footer class="dialogo__acciones">
+                <button type="button" id="btn-zona-cancelar" class="boton boton--secundario">Cancelar</button>
+                <button type="submit" class="boton boton--primario">Guardar</button>
+                <button type="button" id="btn-zona-quitar" class="boton boton--peligro" hidden>Quitar</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- Ventana de aviso / confirmación (la usan avisar() y confirmar() de dialogos.js) -->
+    <dialog id="dialogo-mensaje" class="dialogo dialogo--mensaje" aria-labelledby="mensaje-titulo" aria-describedby="mensaje-texto">
+        <!-- method="dialog": al presionar un botón, el diálogo se cierra y guarda su value en returnValue -->
+        <form method="dialog" class="mensaje">
+            <span id="mensaje-icono" class="mensaje__icono" aria-hidden="true"></span>
+            <h2 id="mensaje-titulo" class="mensaje__titulo"></h2>
+            <p id="mensaje-texto" class="mensaje__texto"></p>
+            <footer class="mensaje__acciones">
+                <button type="submit" id="mensaje-cancelar" class="boton boton--secundario" value="no"></button>
+                <button type="submit" id="mensaje-aceptar" class="boton boton--primario" value="si"></button>
+            </footer>
+        </form>
+    </dialog>
 
 </body>
 </html>

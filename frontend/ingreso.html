@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Ingreso a la programación de turnos de COMFAMA">
+    <title>Ingresar | Gestión de Turnos COMFAMA</title>
+
+    <link rel="icon" href="assets/favicon/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32x32.png">
+    <link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+    <link rel="manifest" href="assets/favicon/site.webmanifest">
+
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/componentes.css">
+
+    <!-- Solo lo necesario para entrar. NO se carga personal.js: antes de entrar no se ve ningún nombre -->
+    <script src="js/config.js" defer></script>
+    <script src="js/horas.js" defer></script>
+    <script src="js/fechas.js" defer></script>
+    <script src="js/data.js" defer></script>
+    <script src="js/demo.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/ingreso.js" defer></script>
+</head>
+<body>
+
+    <header class="topbar">
+        <img class="topbar__logo" src="assets/img/logo-comfama.webp" alt="COMFAMA">
+        <h1 class="topbar__titulo">Gestión de Turnos</h1>
+    </header>
+
+    <main class="ingreso">
+        <form id="form-ingreso" class="ingreso__tarjeta" novalidate>
+            <h2 class="ingreso__titulo">Ingresa a tu cuenta</h2>
+            <p class="ingreso__ayuda">Usa tu correo de Comfama.</p>
+
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="ingreso-correo">Correo</label>
+                <input id="ingreso-correo" type="email" class="formulario__control" autocomplete="username" placeholder="nombre@comfama.com.co">
+            </div>
+            <div class="formulario__grupo">
+                <label class="formulario__etiqueta" for="ingreso-contrasena">Contraseña</label>
+                <input id="ingreso-contrasena" type="password" class="formulario__control" autocomplete="current-password">
+            </div>
+
+            <p id="ingreso-error" class="formulario__error" role="alert"></p>
+            <button type="submit" class="boton boton--primario boton--bloque">Ingresar</button>
+
+            <!-- Solo en modo demo: usuarios de prueba para entrar rápido -->
+            <div id="ingreso-demo" class="ingreso__demo" hidden>
+                <p class="ingreso__demo-titulo">Modo demo: usuarios de prueba</p>
+                <p class="ingreso__ayuda">Toca uno para llenar el correo. La contraseña no se revisa hasta que exista el backend: escribe cualquiera.</p>
+                <ul id="ingreso-usuarios" class="ingreso__usuarios"></ul>
+                <p class="ingreso__ayuda">
+                    Lo que programes se guarda en esta pestaña hasta que la cierres.
+                    <button type="button" id="btn-reiniciar-demo" class="ingreso__enlace">Borrar datos de prueba</button>
+                </p>
+            </div>
+        </form>
+    </main>
+
+</body>
+</html>
