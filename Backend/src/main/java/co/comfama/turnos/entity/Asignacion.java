@@ -15,7 +15,7 @@ import java.time.LocalTime;
 @Table(
         name = "asignacion",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_asignacion_colaboracion_fecha",
+                name = "uk_asignacion_colaborador_fecha",
                 columnNames = {"colaborador_id", "fecha"}
         )
 )

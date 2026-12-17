@@ -14,7 +14,7 @@ import java.time.LocalTime;
         name = "horario_equipo",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_horario_equipo_jornada_horas",
-                columnNames = {"equipo_dia", "jornada", "horas"}
+                columnNames = {"equipo_id", "jornada", "horas"}
         )
 )
 @Getter

@@ -39,6 +39,6 @@ public class Publicacion {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "publicada_por", nullable = false)
-    private Usuario publicadoPor;
+    private Usuario publicadaPor;
 
 }
