@@ -41,6 +41,7 @@ co.comfama.turnos
 │   └── impl/          EquipoServiceImpl             las REGLAS (las de api.js)
 ├── repository/        EquipoRepository              solo habla con la base de datos
 ├── entity/            Equipo                        las 13 tablas
+│   └── enums/         TipoDia, Rol, EstadoSolicitud... los valores fijos (guardados como texto)
 ├── dto/               EquipoRequest, EquipoResponse lo que entra y sale por la API
 ├── exception/         ReglaNegocioException, manejador global de errores
 ├── security/          SeguridadConfig (rutas y roles), PasswordConfig (BCrypt),
