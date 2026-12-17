@@ -15,4 +15,6 @@ backend/**/target/
 .env
 
 # Datos personales reales (Habeas Data) - nunca al repositorio
-frontend/js/personal.js.idea/
+frontend/js/personal.js
+.idea/
+
