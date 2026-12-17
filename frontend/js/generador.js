@@ -19,17 +19,7 @@ const CICLO_JORNADAS = Object.freeze({ AM: "DIA", DIA: "PM", PM: "AM" });
 /** Días que se corren los descansos de una semana a la siguiente */
 const CORRIMIENTO_DESCANSOS = 2;
 
-/**
- * ¿Esta persona puede cubrir este puesto? Solo cuentan sus restricciones:
- * cualquier puesto se puede hacer en cualquier horario (p. ej. "Tutucán PM" de 9:30 a 18:30).
- */
-function puedeHacer(persona, puesto) {
-  // Puesto fijo (Líder, Aprendiz): solo quien lo tenga en sus puestosPermitidos
-  if (puesto.fijo && !persona.puestosPermitidos?.includes(puesto.id)) return false;
-  if (persona.puestosPermitidos && !persona.puestosPermitidos.includes(puesto.id)) return false;
-  if (persona.puestosNoPermitidos && persona.puestosNoPermitidos.includes(puesto.id)) return false;
-  return true;
-}
+/* (puedeHacer, la regla de las restricciones, está en api.js: también la usa la api al aprobar) */
 
 /**
  * Los puestos que hay que cubrir todos los días.
@@ -87,9 +77,10 @@ function completarDuraciones(normal, largo) {
  * Devuelve:
  *   porPuesto:  Map "puestoId|jornada" -> { 8: horario, 9: horario }  (si el puesto tuvo uno propio)
  *   porJornada: { AM: { 8, 9 }, DIA: { 8, 9 }, PM: { 8, 9 } }  (el más usado en cada jornada)
- * Si una jornada no tuvo ningún turno, usa el horario general de config.js.
+ * Si una jornada no tuvo ningún turno, usa "respaldo": los horarios del equipo
+ * (o, si no se pasan, los generales de config.js).
  */
-function horariosDeLaSemana(base) {
+function horariosDeLaSemana(base, respaldo = CONFIG.HORARIOS_JORNADA) {
   const { HORAS_DIA_NORMAL: NORMAL, HORAS_DIA_LARGO: LARGO } = CONFIG;
   const grupos = new Map(); // "clave|horas" -> [horarios]
   const agregar = (clave, horario) => {
@@ -112,8 +103,8 @@ function horariosDeLaSemana(base) {
   for (const jornada of Object.keys(JORNADAS)) {
     const delaSemana = completarDuraciones(masUsado(`${jornada}|${NORMAL}`), masUsado(`${jornada}|${LARGO}`));
     porJornada[jornada] = {
-      [NORMAL]: delaSemana[NORMAL] ?? CONFIG.HORARIOS_JORNADA[jornada][NORMAL],
-      [LARGO]: delaSemana[LARGO] ?? CONFIG.HORARIOS_JORNADA[jornada][LARGO],
+      [NORMAL]: delaSemana[NORMAL] ?? respaldo[jornada][NORMAL],
+      [LARGO]: delaSemana[LARGO] ?? respaldo[jornada][LARGO],
     };
   }
 
@@ -247,6 +238,41 @@ function planearPersonas({ personal, puestos, porPersonaBase, avisos }) {
 }
 
 /**
+ * Si un día que a una persona le tocaba DESCANSO ya tiene algo puesto a mano en la semana nueva
+ * (un turno o una ausencia), ese descanso se perdería. Para que siga teniendo sus descansos,
+ * se mueve al día libre más cercano: sin nada puesto a mano y que no sea ya de descanso.
+ * Después se vuelven a elegir sus días de 9 h. Las horas no se ajustan (si se pasa de 42 h,
+ * lo avisan las reglas de la semana).
+ */
+function reubicarDescansos({ planes, fijas, diasNuevos, avisos }) {
+  const fechas = diasNuevos.map(aFechaISO);
+  for (const plan of planes.values()) {
+    const fijaDel = (dia) => fijas.get(claveAsignacion(plan.persona.id, fechas[dia]));
+    // Descansos "pisados": ese día ya tiene un turno o una ausencia puesta a mano
+    const pisados = [...plan.descansos].filter((dia) => {
+      const fija = fijaDel(dia);
+      return fija && fija.tipo !== TIPOS_DIA.DESCANSO;
+    });
+    if (pisados.length === 0) continue;
+
+    for (const dia of pisados) {
+      plan.descansos.delete(dia);
+      // El día libre más cercano: primero el siguiente, luego el anterior, y así
+      const libre = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]
+        .map((paso) => dia + paso)
+        .find((otro) => otro >= 0 && otro <= 6 && !plan.descansos.has(otro) && !fijaDel(otro));
+      if (libre === undefined) continue; // toda la semana ya está puesta a mano: no hay dónde
+      plan.descansos.add(libre);
+      avisos.push({
+        nivel: "info",
+        texto: `${plan.persona.nombre}: el ${formatearFechaLarga(diasNuevos[dia])} ya tenía algo programado, así que su descanso pasó al ${formatearFechaLarga(diasNuevos[libre])}.`,
+      });
+    }
+    plan.diasLargos = elegirDiasLargos(plan.descansos);
+  }
+}
+
+/**
  * Empareja puestos con personas (máximo una persona por puesto y un puesto por persona).
  *
  * Cada puesto busca a alguien libre en su lista de candidatos; si todos están ocupados,
@@ -334,7 +360,9 @@ function asignarApoyo({ plan, puestos, puestoDe, preferencia }) {
  * @param existentes asignaciones que YA hay en la semana nueva: se respetan tal cual
  * @param personal   el personal del equipo
  * @param puestos    los puestos del equipo
- * Los horarios salen de la semana base (los que usó la líder), ver horariosDeLaSemana.
+ * @param horariosEquipo los horarios del equipo (si no se pasan, los de config.js)
+ * Los horarios salen de la semana base (los que usó la líder); si una jornada no tuvo turnos,
+ * se usan los del equipo. Ver horariosDeLaSemana.
  * @returns { asignaciones: nuevas para guardar, avisos: [{ nivel, texto }],
  *            horarios: { AM: { 8, 9 }, DIA: { 8, 9 }, PM: { 8, 9 } } los horarios usados por jornada }
  */
@@ -345,6 +373,7 @@ function generarSemana({
   existentes = [],
   personal,
   puestos,
+  horariosEquipo = CONFIG.HORARIOS_JORNADA,
 }) {
   const avisos = [];
   const fechasBase = diasBase.map(aFechaISO);
@@ -363,8 +392,10 @@ function generarSemana({
   const fijas = new Map(existentes.map((a) => [claveAsignacion(a.personaId, a.fecha), a]));
 
   const planes = planearPersonas({ personal, puestos, porPersonaBase, avisos });
-  // Los horarios que la líder usó en la semana base
-  const horarios = horariosDeLaSemana(base);
+  // Si algo puesto a mano cae en un día de descanso, el descanso se mueve a otro día libre
+  reubicarDescansos({ planes, fijas, diasNuevos, avisos });
+  // Los horarios que la líder usó en la semana base (y los del equipo para lo que falte)
+  const horarios = horariosDeLaSemana(base, horariosEquipo);
   const nuevas = [];
   let puestoDeAyer = new Map(); // personaId -> puestoId del día anterior
   const vecesEnPuesto = new Map(); // personaId -> Map(puestoId -> días que lo hizo esta semana)

@@ -116,21 +116,7 @@ function diaDeReferencia() {
   return { fechaISO: estaEnLaSemana ? hoy : aFechaISO(estado.dias[0]), esHoy: estaEnLaSemana };
 }
 
-/** "Ana Pérez Gómez" -> "AP" (primer nombre + primer apellido) */
-function obtenerIniciales(nombre) {
-  const palabras = nombre.trim().split(/\s+/);
-  // Con 4 o más palabras suele ser "Nombre Nombre Apellido Apellido"
-  const apellido = palabras.length >= 4 ? palabras[2] : palabras[1] ?? "";
-  return (palabras[0][0] + (apellido[0] ?? "")).toUpperCase();
-}
-
-/**
- * Nombre de un tipo de ausencia a partir de su id: "INCAPACIDAD" -> "Incapacidad".
- * Las ausencias anteriores a esta opción no tienen tipo: devuelve "sin tipo".
- */
-function nombreTipoAusencia(id) {
-  return TIPOS_AUSENCIA.find((tipo) => tipo.id === id)?.nombre ?? "sin tipo";
-}
+/* (obtenerIniciales y nombreTipoAusencia están en textos.js: las usa también la página del trabajador) */
 
 /** Texto corto de lo que hace una persona un día: puesto, "descanso", "ausencia · Incapacidad"... */
 function describirDia(asignacion) {

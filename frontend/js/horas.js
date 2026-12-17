@@ -36,6 +36,11 @@ function formatearHorario(horaInicio, horaFin) {
     return `${formatearHora(horaInicio)}–${formatearHora(horaFin)}`;
 }
 
+/** Salida = entrada + horas de trabajo + almuerzo. Ejemplo: calcularSalida("06:00", 9) -> "15:30" */
+function calcularSalida(entrada, horas) {
+    return aHora(aMinutos(entrada) + horas * 60 + CONFIG.MINUTOS_ALMUERZO);
+}
+
 /**
  * Calcula las horas trabajadas de un turno, descontando el almuerzo.
  * Ejemplo: calcularHoras("06:00", "14:30") -> 8

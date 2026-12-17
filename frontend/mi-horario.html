@@ -25,6 +25,8 @@
     <script src="js/api.js" defer></script>
     <script src="js/dialogos.js" defer></script>
     <script src="js/textos.js" defer></script>
+    <!-- Para "Cambiar mi horario": los horarios de siempre del equipo y cómo elegirlos -->
+    <script src="js/horario-turno.js" defer></script>
     <script src="js/mi-horario.js" defer></script>
 </head>
 <body>
@@ -122,16 +124,26 @@
                 </div>
             </fieldset>
 
-            <!-- Cambiar mi horario -->
-            <div id="solicitud-horario" class="formulario__fila" hidden>
+            <!-- Cambiar mi horario: igual que el formulario del líder (horario-turno.js) -->
+            <div id="solicitud-horario" class="formulario__campos-turno" hidden>
                 <div class="formulario__grupo">
-                    <label class="formulario__etiqueta" for="solicitud-inicio">Entrada</label>
-                    <input id="solicitud-inicio" type="time" class="formulario__control">
+                    <p id="solicitud-rapidos-titulo" class="formulario__etiqueta">Horarios de siempre</p>
+                    <div id="solicitud-rapidos" class="horarios-rapidos" role="group" aria-labelledby="solicitud-rapidos-titulo"></div>
                 </div>
-                <div class="formulario__grupo">
-                    <label class="formulario__etiqueta" for="solicitud-fin">Salida</label>
-                    <input id="solicitud-fin" type="time" class="formulario__control">
-                </div>
+                <fieldset class="horario-manual">
+                    <legend class="formulario__etiqueta">Otro horario</legend>
+                    <div class="formulario__fila">
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="solicitud-inicio">Entrada</label>
+                            <input id="solicitud-inicio" type="time" class="formulario__control">
+                        </div>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="solicitud-fin">Salida</label>
+                            <input id="solicitud-fin" type="time" class="formulario__control">
+                        </div>
+                    </div>
+                </fieldset>
+                <p id="solicitud-resumen" class="horario-resumen" aria-live="polite"></p>
             </div>
 
             <!-- Cambiar con un compañero -->

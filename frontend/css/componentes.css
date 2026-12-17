@@ -496,15 +496,154 @@
     border-color: var(--color-primario);
 }
 
-.formulario__resumen {
-    margin: 0;
-    font-size: 0.9rem;
+/* HORARIO DEL TURNO: botones de "horarios de siempre" + entrada y 8 h / 9 h */
+
+/* 6 botones: 2 por fila (jornada de 8 h y de 9 h) */
+.horarios-rapidos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.horario-rapido {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-borde);
+    border-left: 3px solid var(--color-jornada);
+    border-radius: 8px;
+    background-color: var(--color-superficie);
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--color-texto);
+    text-align: left;
+    cursor: pointer;
+}
+
+.horario-rapido span {
     color: var(--color-texto-suave);
 }
 
-.formulario__resumen output {
-    font-weight: 700;
-    color: var(--color-texto);
+.horario-rapido--am  { --color-jornada: var(--color-am);  --color-jornada-fondo: var(--color-am-fondo); }
+.horario-rapido--dia { --color-jornada: var(--color-dia); --color-jornada-fondo: var(--color-dia-fondo); }
+.horario-rapido--pm  { --color-jornada: var(--color-pm);  --color-jornada-fondo: var(--color-pm-fondo); }
+
+.horario-rapido:hover {
+    background-color: var(--color-jornada-fondo);
+}
+
+/* El elegido: con el fondo de su jornada y un borde completo */
+.horario-rapido[aria-pressed="true"] {
+    border-color: var(--color-jornada);
+    background-color: var(--color-jornada-fondo);
+    box-shadow: inset 0 0 0 1px var(--color-jornada);
+}
+
+.horario-rapido:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+}
+
+.horario-manual {
+    margin: 0;
+    padding: 10px 12px 12px;
+    border: 1px dashed var(--color-borde);
+    border-radius: 8px;
+}
+
+.horario-manual > legend {
+    padding: 0 4px;
+}
+
+.horario-manual fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* "Horarios del equipo" (Personal y puestos): una fila por jornada */
+.horarios-equipo__tabla {
+    width: 100%;
+    margin-bottom: 10px;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.horarios-equipo__tabla th,
+.horarios-equipo__tabla td {
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--color-borde);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.horarios-equipo__tabla thead th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-texto-suave);
+}
+
+.horarios-equipo__jornada--am  { color: var(--color-am); }
+.horarios-equipo__jornada--dia { color: var(--color-dia); }
+.horarios-equipo__jornada--pm  { color: var(--color-pm); }
+
+.horarios-equipo__entrada {
+    width: 130px;
+    max-width: 100%;
+}
+
+.horarios-equipo__salida {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.72rem;
+    color: var(--color-texto-suave);
+}
+
+.horarios-equipo__salida--error {
+    color: var(--color-ausencia);
+    font-weight: 600;
+}
+
+.horarios-equipo__ok {
+    margin: 0 0 8px;
+    font-size: 0.85rem;
+    color: var(--color-exito);
+}
+
+.horarios-equipo__ok:empty {
+    display: none;
+}
+
+/* Resumen: "Salida 3:30 p.m. · Jornada AM · 9 h de trabajo + 30 min de almuerzo" */
+.horario-resumen {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: var(--color-fondo);
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
+.horario-resumen--ok {
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito);
+    font-weight: 600;
+}
+
+.horario-resumen--error {
+    background-color: var(--color-ausencia-fondo);
+    color: var(--color-ausencia);
+    font-weight: 600;
+}
+
+/* Se puede guardar, pero no es de 8 ni 9 h: aviso en ámbar (no bloquea) */
+.horario-resumen--aviso {
+    background-color: var(--color-externo-fondo);
+    color: var(--color-externo);
+    font-weight: 600;
 }
 
 .formulario__error {

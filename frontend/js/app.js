@@ -103,6 +103,11 @@ elementos.panel.addEventListener("close", () => {
 elementos.formulario.addEventListener("change", (evento) => {
   if (evento.target.name === "tipo") actualizarCamposSegunTipo();
 });
+// "Horarios de siempre": un toque llena la entrada y la salida
+elementos.horariosRapidos.addEventListener("click", (evento) => {
+  const boton = evento.target.closest(".horario-rapido");
+  if (boton) elegirHorarioRapido(boton);
+});
 // Al elegir un puesto desaparece el aviso "Selecciona un puesto"
 elementos.campoPuesto.addEventListener("change", () => limpiarError("puesto"));
 // Al elegir el tipo de ausencia desaparece el aviso "Selecciona el tipo de ausencia"
@@ -158,6 +163,13 @@ elementos.gestionZonas.addEventListener("click", (evento) => {
   const puesto = evento.target.closest("[data-puesto-id]");
   if (puesto) abrirDialogoPuesto(Number(puesto.dataset.puestoId));
 });
+// Horarios del equipo: la salida se recalcula mientras se escribe
+elementos.formHorarios.addEventListener("input", () => {
+  elementos.horariosError.textContent = "";
+  elementos.horariosOk.textContent = "";
+  actualizarSalidasHorarios();
+});
+elementos.formHorarios.addEventListener("submit", guardarHorarios);
 elementos.formPersona.addEventListener("submit", guardarPersona);
 elementos.formPersona.addEventListener("change", (evento) => {
   if (evento.target.name === "restriccion") actualizarCasillasPersona();

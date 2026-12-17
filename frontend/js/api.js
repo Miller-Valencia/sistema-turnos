@@ -83,6 +83,67 @@ function errorApi(mensaje) {
   throw new Error(mensaje);
 }
 
+/** Calcula la hora de salida según la entrada y las horas trabajadas. */
+function calcularSalida(horaInicio, horasTrabajo) {
+  if (!/^\d{2}:\d{2}$/.test(horaInicio ?? "")) {
+    errorApi("La hora de entrada no es válida.");
+  }
+
+  const [horas, minutos] = horaInicio.split(":").map(Number);
+
+  if (horas > 23 || minutos > 59) {
+    errorApi("La hora de entrada no es válida.");
+  }
+
+  const minutosInicio = horas * 60 + minutos;
+  const minutosSalida =
+    minutosInicio + horasTrabajo * 60 + CONFIG.MINUTOS_ALMUERZO;
+
+  const horaCierre = CONFIG.HORA_CIERRE.split(":");
+  const minutosCierre = Number(horaCierre[0]) * 60 + Number(horaCierre[1]);
+
+  if (minutosSalida > minutosCierre) {
+    errorApi("El turno supera el horario de cierre de Comfama.");
+  }
+
+  const horaSalida = Math.floor(minutosSalida / 60);
+  const minutoSalida = minutosSalida % 60;
+
+  return `${String(horaSalida).padStart(2, "0")}:${String(minutoSalida).padStart(2, "0")}`;
+}
+
+/** Calcula las horas trabajadas entre la entrada y la salida, descontando almuerzo. */
+function calcularHoras(horaInicio, horaFin) {
+  if (
+    !/^\d{2}:\d{2}$/.test(horaInicio ?? "") ||
+    !/^\d{2}:\d{2}$/.test(horaFin ?? "")
+  ) {
+    errorApi("El horario del turno no es válido.");
+  }
+
+  const [horaEntrada, minutoEntrada] = horaInicio.split(":").map(Number);
+  const [horaSalida, minutoSalida] = horaFin.split(":").map(Number);
+
+  if (
+    horaEntrada > 23 || minutoEntrada > 59 ||
+    horaSalida > 23 || minutoSalida > 59
+  ) {
+    errorApi("El horario del turno no es válido.");
+  }
+
+  const entrada = horaEntrada * 60 + minutoEntrada;
+  const salida = horaSalida * 60 + minutoSalida;
+
+  const minutosTrabajados =
+    salida - entrada - CONFIG.MINUTOS_ALMUERZO;
+
+  if (minutosTrabajados <= 0) {
+    errorApi("La hora de salida debe ser posterior a la de entrada.");
+  }
+
+  return minutosTrabajados / 60;
+}
+
 /** ¿La persona sigue trabajando? (los datos viejos no traen el campo: cuentan como activos) */
 function estaActivo(colaborador) {
   return colaborador.activo !== false;
@@ -93,7 +154,86 @@ function miembrosDe(equipoId) {
   return new Set(datos().colaboradores.filter((c) => c.equipoId === equipoId && estaActivo(c)).map((c) => c.id));
 }
 
+/* ---------- Horarios de cada equipo ---------- */
+
+/** Las horas de entrada del equipo (las de config.js si el equipo no tiene: datos guardados antes) */
+function entradasDe(equipo) {
+  return equipo.horarios ?? entradasDeConfig();
+}
+
+/**
+ * Las horas de entrada con su salida ya calculada, como las usa la pantalla:
+ * { AM: { 8: { horaInicio, horaFin }, 9: {...} }, DIA: {...}, PM: {...} }
+ */
+function horariosCompletos(entradas) {
+  const completos = {};
+  for (const jornada of Object.keys(JORNADAS)) {
+    completos[jornada] = {};
+    for (const horas of [CONFIG.HORAS_DIA_NORMAL, CONFIG.HORAS_DIA_LARGO]) {
+      const horaInicio = entradas[jornada][horas];
+      completos[jornada][horas] = { horaInicio, horaFin: calcularSalida(horaInicio, horas) };
+    }
+  }
+  return completos;
+}
+
+/**
+ * Revisa las horas de entrada que escribió el líder:
+ * cada una dentro de su jornada (AM antes de las 8, Día de 8 a 11, PM desde las 11)
+ * y con la salida antes del cierre de Comfama.
+ */
+function validarEntradas(entradas) {
+  const limpias = {};
+  for (const jornada of Object.keys(JORNADAS)) {
+    limpias[jornada] = {};
+    for (const horas of [CONFIG.HORAS_DIA_NORMAL, CONFIG.HORAS_DIA_LARGO]) {
+      const entrada = entradas?.[jornada]?.[horas];
+      const nombre = `${JORNADAS[jornada]} de ${horas} h`;
+      if (!/^\d{2}:\d{2}$/.test(entrada ?? "")) errorApi(`Escribe la hora de entrada de ${nombre}.`);
+      if (obtenerJornada(entrada) !== jornada) {
+        errorApi(`${nombre}: una entrada a las ${formatearHora(entrada)} es de la jornada ${JORNADAS[obtenerJornada(entrada)]}.`);
+      }
+      const problema = fueraDeHorario(entrada, calcularSalida(entrada, horas));
+      if (problema) errorApi(`${nombre}: ${problema}`);
+      limpias[jornada][horas] = entrada;
+    }
+  }
+  return limpias;
+}
+
 /* ---------- Validaciones (el backend hará las mismas) ---------- */
+
+/**
+ * ¿Esta persona puede cubrir este puesto? Solo cuentan sus restricciones:
+ * cualquier puesto se puede hacer en cualquier horario (p. ej. "Tutucán PM" de 9:30 a 18:30).
+ * La usan el generador, el formulario, el panel y la api (al aprobar un intercambio).
+ */
+function puedeHacer(persona, puesto) {
+  // Puesto fijo (Líder, Aprendiz): solo quien lo tenga en sus puestosPermitidos
+  if (puesto.fijo && !persona.puestosPermitidos?.includes(puesto.id)) return false;
+  if (persona.puestosPermitidos && !persona.puestosPermitidos.includes(puesto.id)) return false;
+  if (persona.puestosNoPermitidos && persona.puestosNoPermitidos.includes(puesto.id)) return false;
+  return true;
+}
+
+/**
+ * En un intercambio, ¿alguno de los dos quedaría en un puesto que no puede hacer?
+ * Devuelve { persona, puesto } del primer problema, o null si los dos pueden.
+ */
+function problemaDeRestriccionEnIntercambio(solicitanteId, companeroId, dias) {
+  const { colaboradores, puestos } = datos();
+  for (const dia of dias) {
+    // Cada uno recibe lo que tenía el otro: solo importan los turnos (los descansos no tienen puesto)
+    for (const [recibeId, daId] of [[solicitanteId, companeroId], [companeroId, solicitanteId]]) {
+      const recibe = asignacionReal(daId, dia);
+      if (recibe?.tipo !== TIPOS_DIA.TURNO) continue;
+      const persona = colaboradores.find((c) => c.id === recibeId);
+      const puesto = puestos.find((p) => p.id === recibe.puestoId);
+      if (persona && puesto && !puedeHacer(persona, puesto)) return { persona, puesto };
+    }
+  }
+  return null;
+}
 
 const FORMATO_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -111,26 +251,114 @@ function correoEnUso(correo, exceptoId) {
  * Revisa los datos de una persona y devuelve una versión limpia.
  * El correo es opcional por ahora, pero sin él la persona no podrá entrar a ver su horario.
  */
-function validarColaborador(equipoId, { nombre, correo, puestosPermitidos, puestosNoPermitidos }, exceptoId) {
+
+
+function validarColaborador(
+  equipoId,
+  { nombre, correo, puestosPermitidos, puestosNoPermitidos, horasSemanales },
+  exceptoId
+) {
   const nombreLimpio = nombre?.trim().replace(/\s+/g, " ");
+
   if (!nombreLimpio) errorApi("Escribe el nombre completo.");
+
   const correoLimpio = correo?.trim() ?? "";
-  if (correoLimpio && !FORMATO_CORREO.test(correoLimpio)) errorApi("El correo no tiene un formato válido.");
-  if (correoLimpio && correoEnUso(correoLimpio, exceptoId)) errorApi("Ese correo ya lo usa otra persona.");
+
+  if (correoLimpio && !FORMATO_CORREO.test(correoLimpio)) {
+    errorApi("El correo no tiene un formato válido.");
+  }
+
+  if (correoLimpio && correoEnUso(correoLimpio, exceptoId)) {
+    errorApi("Ese correo ya lo usa otra persona.");
+  }
 
   const permitidos = puestosPermitidos ?? [];
   const noPermitidos = puestosNoPermitidos ?? [];
-  if (permitidos.length > 0 && noPermitidos.length > 0) {
-    errorApi("Elige un solo tipo de restricción: los que NO puede o los que SOLO puede hacer.");
-  }
-  const delEquipo = new Set(datos().puestos.filter((p) => p.equipoId === equipoId).map((p) => p.id));
-  if ([...permitidos, ...noPermitidos].some((id) => !delEquipo.has(id))) errorApi("Hay un puesto que no es de este equipo.");
 
-  const limpio = { nombre: nombreLimpio, correo: correoLimpio || null };
-  if (permitidos.length > 0) limpio.puestosPermitidos = [...permitidos];
-  if (noPermitidos.length > 0) limpio.puestosNoPermitidos = [...noPermitidos];
+  if (permitidos.length > 0 && noPermitidos.length > 0) {
+    errorApi(
+      "Elige un solo tipo de restricción: los que NO puede o los que SOLO puede hacer."
+    );
+  }
+
+  const delEquipo = new Set(
+    datos().puestos
+      .filter((p) => p.equipoId === equipoId)
+      .map((p) => p.id)
+  );
+
+  if ([...permitidos, ...noPermitidos].some((id) => !delEquipo.has(id))) {
+    errorApi("Hay un puesto que no es de este equipo.");
+  }
+
+  // Buscar al colaborador actual cuando se está editando.
+  const colaboradorActual = exceptoId == null
+    ? null
+    : datos().colaboradores.find((c) => c.id === exceptoId);
+
+  // Si no se envían horas, conservar las actuales.
+  const horas = horasSemanales === undefined
+    ? colaboradorActual?.horasSemanales ?? 42
+    : Number(horasSemanales);
+
+  const horasPermitidas = [16, 24, 32, 36, 42];
+
+  if (!horasPermitidas.includes(horas)) {
+    errorApi("Las horas semanales deben ser 16, 24, 32, 36 o 42.");
+  }
+
+  // Comprobar que la nueva jornada no afecte turnos ya programados.
+  const horasActuales = colaboradorActual?.horasSemanales ?? 42;
+
+  if (colaboradorActual && horas < horasActuales) {
+    const hoy = aFechaISO(new Date());
+    const semanasPendientes = new Set();
+
+    // Identificar las semanas que todavía tienen turnos pendientes.
+    for (const asignacion of datos().asignaciones.values()) {
+      if (
+        asignacion.personaId === exceptoId &&
+        asignacion.tipo === TIPOS_DIA.TURNO &&
+        asignacion.fecha >= hoy
+      ) {
+        const lunes = obtenerLunes(
+          new Date(`${asignacion.fecha}T00:00`)
+        );
+
+        semanasPendientes.add(aFechaISO(lunes));
+      }
+    }
+
+    // Comprobar el total semanal, incluyendo turnos anteriores
+    // de la misma semana.
+    for (const lunes of semanasPendientes) {
+      const totalSemanal = horasDeLaSemana(exceptoId, lunes);
+
+      if (totalSemanal > horas) {
+        errorApi(
+          `${nombreLimpio} tiene ${totalSemanal} horas programadas en una semana. No puedes reducir su jornada a ${horas} horas semanales.`
+        );
+      }
+    }
+  }
+
+  const limpio = {
+    nombre: nombreLimpio,
+    correo: correoLimpio || null,
+    horasSemanales: horas,
+  };
+
+  if (permitidos.length > 0) {
+    limpio.puestosPermitidos = [...permitidos];
+  }
+
+  if (noPermitidos.length > 0) {
+    limpio.puestosNoPermitidos = [...noPermitidos];
+  }
+
   return limpio;
 }
+
 
 /** Nombre de zona: obligatorio y sin repetir dentro del equipo */
 function validarNombreZona(equipoId, nombre, exceptoId) {
@@ -243,33 +471,209 @@ function ponerAsignacion(personaId, fecha, equipoId, campos) {
 }
 
 /**
+ * Comprueba que varios cambios de asignación no superen
+ * el límite semanal individual de cada colaborador.
+ */
+function validarLimiteSemanalDeCambios(cambios) {
+  const grupos = new Map();
+
+  for (const cambio of cambios) {
+    const lunes = aFechaISO(
+      obtenerLunes(new Date(`${cambio.fecha}T00:00`))
+    );
+
+    const clave = `${cambio.personaId}|${lunes}`;
+
+    if (!grupos.has(clave)) {
+      grupos.set(clave, {
+        personaId: cambio.personaId,
+        fecha: cambio.fecha,
+        cambios: [],
+      });
+    }
+
+    grupos.get(clave).cambios.push(cambio);
+  }
+
+  for (const grupo of grupos.values()) {
+    let totalSemanal = horasDeLaSemana(
+      grupo.personaId,
+      grupo.fecha
+    );
+
+    for (const cambio of grupo.cambios) {
+      const actual = asignacionReal(
+        cambio.personaId,
+        cambio.fecha
+      );
+
+      // Descontar el turno que tenía antes.
+      if (actual?.tipo === TIPOS_DIA.TURNO) {
+        totalSemanal -= calcularHoras(
+          actual.horaInicio,
+          actual.horaFin
+        );
+      }
+
+      // Sumar el turno que tendrá después.
+      if (cambio.asignacionNueva?.tipo === TIPOS_DIA.TURNO) {
+        totalSemanal += calcularHoras(
+          cambio.asignacionNueva.horaInicio,
+          cambio.asignacionNueva.horaFin
+        );
+      }
+    }
+
+    const colaborador = datos().colaboradores.find(
+      (c) => c.id === grupo.personaId
+    );
+
+    if (!colaborador) {
+      errorApi("No se encontró a uno de los colaboradores.");
+    }
+
+    const limite = colaborador.horasSemanales ?? 42;
+
+    if (totalSemanal > limite) {
+      errorApi(
+        `${colaborador.nombre} tiene un límite de ${limite} horas semanales y quedaría con ${totalSemanal} horas.`
+      );
+    }
+  }
+}
+
+/**
  * Al aprobar: aplica la solicitud al calendario (queda "sin publicar" hasta que el líder publique).
  * Antes de cambiar nada revisa que el día siga como cuando se pidió.
  */
 function aplicarSolicitud(solicitud) {
   const { tipo, solicitanteId, fecha, equipoId } = solicitud;
+
   const actual = asignacionReal(solicitanteId, fecha);
-  const sigueConTurno = actual?.tipo === TIPOS_DIA.TURNO && actual.equipoId === equipoId;
+
+  const sigueConTurno =
+    actual?.tipo === TIPOS_DIA.TURNO &&
+    actual.equipoId === equipoId;
 
   if (tipo === TIPOS_SOLICITUD.CAMBIO_HORARIO) {
-    if (!sigueConTurno) errorApi("Ese día ya no tiene turno: el calendario cambió después de la solicitud.");
+    if (!sigueConTurno) {
+      errorApi(
+        "Ese día ya no tiene turno: el calendario cambió después de la solicitud."
+      );
+    }
+
+    // Comprobar el límite semanal antes de cambiar el horario.
+    validarLimiteSemanalDeCambios([
+      {
+        personaId: solicitanteId,
+        fecha,
+        asignacionNueva: {
+          ...actual,
+          horaInicio: solicitud.horaInicio,
+          horaFin: solicitud.horaFin,
+        },
+      },
+    ]);
+
     actual.horaInicio = solicitud.horaInicio;
     actual.horaFin = solicitud.horaFin;
+
   } else if (tipo === TIPOS_SOLICITUD.DIA_LIBRE) {
-    if (!sigueConTurno) errorApi("Ese día ya no tiene turno: el calendario cambió después de la solicitud.");
-    ponerAsignacion(solicitanteId, fecha, equipoId, { tipo: TIPOS_DIA.DESCANSO });
+    if (!sigueConTurno) {
+      errorApi(
+        "Ese día ya no tiene turno: el calendario cambió después de la solicitud."
+      );
+    }
+
+    ponerAsignacion(
+      solicitanteId,
+      fecha,
+      equipoId,
+      { tipo: TIPOS_DIA.DESCANSO }
+    );
+
   } else if (tipo === TIPOS_SOLICITUD.AUSENCIA) {
-    ponerAsignacion(solicitanteId, fecha, equipoId, { tipo: TIPOS_DIA.AUSENCIA, tipoAusencia: solicitud.tipoAusencia });
+    ponerAsignacion(
+      solicitanteId,
+      fecha,
+      equipoId,
+      {
+        tipo: TIPOS_DIA.AUSENCIA,
+        tipoAusencia: solicitud.tipoAusencia,
+      }
+    );
+
   } else {
-    // INTERCAMBIO: en cada día, cada uno se queda con lo que tenía el otro
+    // INTERCAMBIO: cada persona recibe lo que tenía la otra.
     const companeroId = solicitud.companeroId;
-    for (const dia of [...new Set([fecha, solicitud.fechaCompanero])]) {
+    const dias = [...new Set([fecha, solicitud.fechaCompanero])];
+
+    const problema = problemaDeRestriccionEnIntercambio(
+      solicitanteId,
+      companeroId,
+      dias
+    );
+
+    if (problema) {
+      errorApi(
+        `${problema.persona.nombre} no puede hacer ${problema.puesto.nombre} (tiene una restricción para ese puesto). ` +
+        "Rechaza la solicitud, o cambia los puestos en el calendario antes de aprobar."
+      );
+    }
+
+    const cambios = [];
+
+    for (const dia of dias) {
       const mio = asignacionReal(solicitanteId, dia);
       const suyo = asignacionReal(companeroId, dia);
-      datos().asignaciones.delete(claveAsignacion(solicitanteId, dia));
-      datos().asignaciones.delete(claveAsignacion(companeroId, dia));
-      if (suyo) ponerAsignacion(solicitanteId, dia, suyo.equipoId, { ...suyo });
-      if (mio) ponerAsignacion(companeroId, dia, mio.equipoId, { ...mio });
+
+      cambios.push(
+        {
+          personaId: solicitanteId,
+          fecha: dia,
+          asignacionNueva: suyo,
+        },
+        {
+          personaId: companeroId,
+          fecha: dia,
+          asignacionNueva: mio,
+        }
+      );
+    }
+
+    // Comprobar las horas de ambos antes de modificar el calendario.
+    validarLimiteSemanalDeCambios(cambios);
+
+    // Aplicar el intercambio.
+    for (const dia of dias) {
+      const mio = asignacionReal(solicitanteId, dia);
+      const suyo = asignacionReal(companeroId, dia);
+
+      datos().asignaciones.delete(
+        claveAsignacion(solicitanteId, dia)
+      );
+
+      datos().asignaciones.delete(
+        claveAsignacion(companeroId, dia)
+      );
+
+      if (suyo) {
+        ponerAsignacion(
+          solicitanteId,
+          dia,
+          suyo.equipoId,
+          { ...suyo }
+        );
+      }
+
+      if (mio) {
+        ponerAsignacion(
+          companeroId,
+          dia,
+          mio.equipoId,
+          { ...mio }
+        );
+      }
     }
   }
 }
@@ -396,6 +800,7 @@ const api = {
     return equipos.map((equipo) => ({
       ...copiar(equipo),
       liderNombre: usuarios.find((u) => u.id === equipo.liderId)?.nombre ?? "Sin líder",
+      horarios: horariosCompletos(entradasDe(equipo)),
       cantidadPersonal: colaboradores.filter((c) => c.equipoId === equipo.id && estaActivo(c)).length,
     }));
   },
@@ -419,7 +824,13 @@ const api = {
     const equipoId = base.siguienteId++;
     const liderId = base.siguienteId++;
     base.usuarios.push({ id: liderId, nombre: liderNombre.trim(), correo: liderCorreo.trim(), rol: ROLES.LIDER, equipoId });
-    base.equipos.push({ id: equipoId, nombre: nombre.trim(), liderId });
+    const deDondeCopiar = base.equipos.find((e) => e.id === copiarPuestosDe);
+    base.equipos.push({
+      id: equipoId,
+      nombre: nombre.trim(),
+      liderId,
+      horarios: copiar(deDondeCopiar ? entradasDe(deDondeCopiar) : entradasDeConfig()),
+    });
 
     // Copiar zonas y puestos con id nuevos (cada equipo es dueño de los suyos)
     if (copiarPuestosDe) {
@@ -435,6 +846,18 @@ const api = {
     }
     guardarBase();
     return copiar(base.equipos.find((e) => e.id === equipoId));
+  },
+
+  /**
+   * PUT /equipos/{id}/horarios. El líder cambia las horas de entrada de su equipo.
+   * entradas: { AM: { 8: "06:00", 9: "06:00" }, DIA: {...}, PM: {...} }
+   */
+  async actualizarHorariosEquipo(equipoId, entradas) {
+    const equipo = datos().equipos.find((e) => e.id === equipoId);
+    if (!equipo) errorApi("No se encontró el equipo.");
+    equipo.horarios = validarEntradas(entradas);
+    guardarBase();
+    return horariosCompletos(equipo.horarios);
   },
 
   /* ---------- Zonas, puestos y personal de un equipo ---------- */
@@ -474,21 +897,44 @@ const api = {
   async crearColaborador(equipoId, datosPersona) {
     const base = datos();
     const limpio = validarColaborador(equipoId, datosPersona, null);
-    const colaborador = { id: base.siguienteId++, equipoId, activo: true, ...limpio };
+
+    const colaborador = {
+      id: base.siguienteId++,
+      equipoId,
+      activo: true,
+      ...limpio,
+    };
+
     base.colaboradores.push(colaborador);
+
     guardarBase();
+
     return copiar(colaborador);
   },
 
   /** PUT /colaboradores/{id}. Cambia nombre, correo y restricciones */
   async actualizarColaborador(colaboradorId, datosPersona) {
-    const colaborador = datos().colaboradores.find((c) => c.id === colaboradorId);
-    if (!colaborador) errorApi("No se encontró a esa persona.");
-    const limpio = validarColaborador(colaborador.equipoId, datosPersona, colaboradorId);
+    const colaborador = datos().colaboradores.find(
+      (c) => c.id === colaboradorId
+    );
+
+    if (!colaborador) {
+      errorApi("No se encontró a esa persona.");
+    }
+
+    const limpio = validarColaborador(
+      colaborador.equipoId,
+      datosPersona,
+      colaboradorId
+    );
+
     delete colaborador.puestosPermitidos;
     delete colaborador.puestosNoPermitidos;
+
     Object.assign(colaborador, limpio);
+
     guardarBase();
+
     return copiar(colaborador);
   },
 
@@ -497,17 +943,39 @@ const api = {
    * No se borra: sus turnos anteriores se conservan. Para desactivar, no puede tener nada programado de hoy en adelante.
    */
   async cambiarEstadoColaborador(colaboradorId, activo) {
-    const colaborador = datos().colaboradores.find((c) => c.id === colaboradorId);
-    if (!colaborador) errorApi("No se encontró a esa persona.");
+    const colaborador = datos().colaboradores.find(
+      (c) => c.id === colaboradorId
+    );
+
+    if (!colaborador) {
+      errorApi("No se encontró a esa persona.");
+    }
+
+    if (typeof activo !== "boolean") {
+      errorApi("El estado del colaborador no es válido.");
+    }
+
     if (!activo) {
       const hoy = aFechaISO(new Date());
-      const pendientes = [...datos().asignaciones.values()].filter((a) => a.personaId === colaboradorId && a.fecha >= hoy);
+
+      const pendientes = [...datos().asignaciones.values()].filter(
+        (asignacion) =>
+          asignacion.personaId === colaboradorId &&
+          asignacion.fecha >= hoy &&
+          asignacion.tipo === TIPOS_DIA.TURNO
+      );
+
       if (pendientes.length > 0) {
-        errorApi(`Tiene ${pendientes.length} día(s) programado(s) de hoy en adelante. Quítalos del calendario primero.`);
+        errorApi(
+          `Tiene ${pendientes.length} día(s) programado(s) de hoy en adelante. Quítalos del calendario primero.`
+        );
       }
     }
+
     colaborador.activo = activo;
+
     guardarBase();
+
     return copiar(colaborador);
   },
 
@@ -614,26 +1082,71 @@ const api = {
   /** PUT /asignaciones. Crea o reemplaza la asignación de una persona en un día */
   async guardarAsignacion(asignacion) {
     const { personaId, fecha, equipoId } = asignacion;
-    if (!equipoId) errorApi("Falta el equipo de la asignación.");
 
-    // Lo que ya tenga ese día en OTRO equipo no se puede pisar desde aquí
-    const actual = datos().asignaciones.get(claveAsignacion(personaId, fecha));
+    if (!equipoId) {
+      errorApi("Falta el equipo de la asignación.");
+    }
+
+    const actual = datos().asignaciones.get(
+      claveAsignacion(personaId, fecha)
+    );
+
     if (actual && actual.equipoId !== equipoId) {
       errorApi("Ese día esta persona ya está programada en otro equipo.");
     }
-    // Alguien desactivado no se programa (sus días viejos sí se conservan)
-    const colaborador = datos().colaboradores.find((c) => c.id === personaId);
+
+    const colaborador = datos().colaboradores.find(
+      (c) => c.id === personaId
+    );
+
     if (colaborador && !estaActivo(colaborador)) {
-      errorApi("Esta persona está desactivada. Reactívala en \"Personal y puestos\" para programarla.");
+      errorApi(
+        'Esta persona está desactivada. Reactívala en "Personal y puestos" para programarla.'
+      );
     }
-    // Solo se programa al propio personal, o a alguien de otro equipo con préstamo aprobado
-    if (!miembrosDe(equipoId).has(personaId) && !tienePrestamoAprobado(personaId, fecha, equipoId)) {
+
+    if (
+      !miembrosDe(equipoId).has(personaId) &&
+      !tienePrestamoAprobado(personaId, fecha, equipoId)
+    ) {
       errorApi("Esta persona no es de tu equipo. Pídela prestada a su líder.");
     }
 
+    // Validar el límite semanal únicamente para los turnos.
+    if (asignacion.tipo === TIPOS_DIA.TURNO && colaborador) {
+      const horasActuales = horasDeLaSemana(personaId, fecha);
+
+      // Si ya tenía un turno ese día, se descuentan sus horas anteriores.
+      const horasAnteriores =
+        actual?.tipo === TIPOS_DIA.TURNO
+          ? calcularHoras(actual.horaInicio, actual.horaFin)
+          : 0;
+
+      const horasNuevas = calcularHoras(
+        asignacion.horaInicio,
+        asignacion.horaFin
+      );
+
+      const totalSemanal = horasActuales - horasAnteriores + horasNuevas;
+      const limiteSemanal = colaborador.horasSemanales ?? 42;
+
+      if (totalSemanal > limiteSemanal) {
+        errorApi(
+          `Este turno supera las horas semanales permitidas. ` +
+          `La persona tiene un límite de ${limiteSemanal} horas y quedaría con ${totalSemanal} horas.`
+        );
+      }
+    }
+
     const guardada = copiar(asignacion);
-    datos().asignaciones.set(claveAsignacion(personaId, fecha), guardada);
+
+    datos().asignaciones.set(
+      claveAsignacion(personaId, fecha),
+      guardada
+    );
+
     guardarBase();
+
     return copiar(guardada);
   },
 
@@ -748,7 +1261,8 @@ const api = {
       .filter((p) => p.equipoId === equipoId)
       .map(({ id, nombre, zonaId, fijo }) => ({ id, nombre, zonaId, fijo: Boolean(fijo) }));
     const publicacion = base.publicaciones.find((p) => p.equipoId === equipoId && p.lunes === lunes);
-    if (!publicacion) return { publicada: false, publicadaEn: null, zonas, puestos, dias: [] };
+    const horarios = horariosCompletos(entradasDe(base.equipos.find((e) => e.id === equipoId)));
+    if (!publicacion) return { publicada: false, publicadaEn: null, zonas, puestos, horarios, dias: [] };
 
     const nombreDe = (personaId) => base.colaboradores.find((c) => c.id === personaId)?.nombre ?? "—";
     const persona = (a) => ({ personaId: a.personaId, nombre: nombreDe(a.personaId), esTuyo: a.personaId === colaboradorId });
@@ -757,6 +1271,7 @@ const api = {
     return {
       publicada: true,
       publicadaEn: publicacion.publicadaEn,
+      horarios,
       zonas,
       puestos,
       dias: fechas.map((fecha) => {
@@ -817,7 +1332,8 @@ const api = {
       } catch (error) {
         errorApi(error.message);
       }
-      const problema = fueraDeHorario(horaInicio, horaFin) ?? duracionNoPermitida(horaInicio, horaFin);
+      // Solo se bloquea salirse del horario de Comfama; si no es de 8 ni 9 h, el líder lo ve y decide
+      const problema = fueraDeHorario(horaInicio, horaFin);
       if (problema) errorApi(problema);
       if (horaInicio === mia.horaInicio && horaFin === mia.horaFin) errorApi("Es el mismo horario que ya tienes.");
       Object.assign(solicitud, { horaInicio, horaFin });
@@ -837,6 +1353,10 @@ const api = {
       const involucradas = [...new Set([fecha, otroDia])].flatMap((dia) => [asignacionReal(colaboradorId, dia), asignacionReal(companero.id, dia)]);
       if (involucradas.some((a) => a?.tipo === TIPOS_DIA.AUSENCIA)) errorApi("Los días con ausencia no se pueden intercambiar.");
       if (involucradas.some((a) => a && a.equipoId !== yo.equipoId)) errorApi("Uno de esos días es de otro equipo: no se puede intercambiar.");
+      // Restricciones: el mensaje NO dice quién ni qué puesto (pueden ser por salud: dato sensible)
+      if (problemaDeRestriccionEnIntercambio(colaboradorId, companero.id, [...new Set([fecha, otroDia])])) {
+        errorApi("Ese intercambio no es posible por los puestos de esos días. Habla con tu líder si lo necesitas.");
+      }
       // ¿Cambiaría algo? (si los dos tienen lo mismo, no tiene sentido)
       const igual = [...new Set([fecha, otroDia])].every((dia) => {
         const [a, b] = [asignacionReal(colaboradorId, dia), asignacionReal(companero.id, dia)];
@@ -931,16 +1451,25 @@ const api = {
    */
   async buscarPrestables({ equipoId, fecha, horas }) {
     const { colaboradores, equipos, asignaciones } = datos();
+
     return colaboradores
       .filter((c) => c.equipoId !== equipoId && estaActivo(c))
-      .filter((c) => !c.puestosPermitidos) // quien tiene puesto fijo (líder, aprendiz) no se presta
+      .filter((c) => !c.puestosPermitidos)
       .filter((c) => !asignaciones.has(claveAsignacion(c.id, fecha)))
-      .map((c) => ({
-        persona: copiar(c),
-        equipoNombre: equipos.find((e) => e.id === c.equipoId).nombre,
-        horasNuevas: horasDeLaSemana(c.id, fecha) + horas,
-      }))
-      .filter((candidato) => candidato.horasNuevas <= CONFIG.META_HORAS_SEMANA)
+      .map((c) => {
+        const horasActuales = horasDeLaSemana(c.id, fecha);
+        const horasNuevas = horasActuales + horas;
+        const limiteSemanal = c.horasSemanales ?? 42;
+
+        return {
+          persona: copiar(c),
+          equipoNombre:
+            equipos.find((e) => e.id === c.equipoId)?.nombre ?? "—",
+          horasNuevas,
+          limiteSemanal,
+        };
+      })
+      .filter((candidato) => candidato.horasNuevas <= candidato.limiteSemanal)
       .sort((a, b) => a.horasNuevas - b.horasNuevas);
   },
 
@@ -996,29 +1525,86 @@ const api = {
   async responderPrestamo(prestamoId, aprobar, usuarioId) {
     const base = datos();
     const prestamo = base.prestamos.find((p) => p.id === prestamoId);
-    if (!prestamo) errorApi("No se encontró la solicitud.");
-    if (prestamo.estado !== ESTADOS_PRESTAMO.PENDIENTE) errorApi("Esta solicitud ya fue respondida.");
+
+    if (!prestamo) {
+      errorApi("No se encontró la solicitud.");
+    }
+
+    if (prestamo.estado !== ESTADOS_PRESTAMO.PENDIENTE) {
+      errorApi("Esta solicitud ya fue respondida.");
+    }
 
     if (aprobar) {
-      if (base.asignaciones.has(claveAsignacion(prestamo.colaboradorId, prestamo.fecha))) {
-        errorApi("Esa persona ya tiene algo programado ese día. Quítalo primero o rechaza la solicitud.");
+      // La persona tiene que seguir activa y en el equipo que la presta.
+      const colaborador = base.colaboradores.find(
+        (c) => c.id === prestamo.colaboradorId
+      );
+
+      if (!colaborador || !estaActivo(colaborador)) {
+        errorApi("Esa persona ya no está activa. Rechaza la solicitud.");
       }
+
+      if (colaborador.equipoId !== prestamo.equipoOrigenId) {
+        errorApi(
+          "Esa persona ya no es de tu equipo (fue trasladada). Rechaza la solicitud."
+        );
+      }
+
+      // Comprobar que no tenga otra asignación ese día.
+      if (
+        base.asignaciones.has(
+          claveAsignacion(prestamo.colaboradorId, prestamo.fecha)
+        )
+      ) {
+        errorApi(
+          "Esa persona ya tiene algo programado ese día. Quítalo primero o rechaza la solicitud."
+        );
+      }
+
+      // Validar el límite de horas semanales individuales.
+      const horasActuales = horasDeLaSemana(
+        colaborador.id,
+        prestamo.fecha
+      );
+
+      const horasPrestamo = calcularHoras(
+        prestamo.horaInicio,
+        prestamo.horaFin
+      );
+
+      const limiteSemanal = colaborador.horasSemanales ?? 42;
+      const totalSemanal = horasActuales + horasPrestamo;
+
+      if (totalSemanal > limiteSemanal) {
+        errorApi(
+          `No se puede aprobar el préstamo. La persona tiene un límite de ${limiteSemanal} horas semanales y quedaría con ${totalSemanal} horas.`
+        );
+      }
+
+      // Aprobar el préstamo y crear la asignación.
       prestamo.estado = ESTADOS_PRESTAMO.APROBADO;
-      base.asignaciones.set(claveAsignacion(prestamo.colaboradorId, prestamo.fecha), {
-        personaId: prestamo.colaboradorId,
-        fecha: prestamo.fecha,
-        tipo: TIPOS_DIA.TURNO,
-        puestoId: prestamo.puestoId,
-        horaInicio: prestamo.horaInicio,
-        horaFin: prestamo.horaFin,
-        tipoAusencia: null,
-        equipoId: prestamo.equipoDestinoId,
-      });
+
+      base.asignaciones.set(
+        claveAsignacion(prestamo.colaboradorId, prestamo.fecha),
+        {
+          personaId: prestamo.colaboradorId,
+          fecha: prestamo.fecha,
+          tipo: TIPOS_DIA.TURNO,
+          puestoId: prestamo.puestoId,
+          horaInicio: prestamo.horaInicio,
+          horaFin: prestamo.horaFin,
+          tipoAusencia: null,
+          equipoId: prestamo.equipoDestinoId,
+        }
+      );
     } else {
       prestamo.estado = ESTADOS_PRESTAMO.RECHAZADO;
     }
+
     prestamo.respondidoPor = usuarioId;
+
     guardarBase();
+
     return prestamoConNombres(prestamo);
   },
 };

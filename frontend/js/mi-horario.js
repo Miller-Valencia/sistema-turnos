@@ -41,6 +41,8 @@ const solicitudUI = {
   camposHorario: document.querySelector("#solicitud-horario"),
   inicio: document.querySelector("#solicitud-inicio"),
   fin: document.querySelector("#solicitud-fin"),
+  rapidos: document.querySelector("#solicitud-rapidos"),
+  resumenHorario: document.querySelector("#solicitud-resumen"),
   camposIntercambio: document.querySelector("#solicitud-intercambio"),
   companero: document.querySelector("#solicitud-companero"),
   fechaCompanero: document.querySelector("#solicitud-fecha-companero"),
@@ -66,17 +68,7 @@ const estadoPortal = {
    AYUDANTES
    ============================================================ */
 
-/** "Andrea Arango (prueba)" -> "AA" */
-function inicialesDe(nombre) {
-  const palabras = nombre.replace(/\(.*\)/, "").trim().split(/\s+/);
-  const apellido = palabras.length >= 4 ? palabras[2] : palabras[1] ?? "";
-  return (palabras[0][0] + (apellido[0] ?? "")).toUpperCase();
-}
-
-/** Nombre de un tipo de ausencia: "VACACIONES" -> "Vacaciones" */
-function nombreAusencia(id) {
-  return TIPOS_AUSENCIA.find((tipo) => tipo.id === id)?.nombre ?? "sin tipo";
-}
+/* (obtenerIniciales y nombreTipoAusencia están en textos.js; formatearMomento en fechas.js) */
 
 /** "miércoles, 11 de noviembre" con la primera letra en mayúscula */
 function fechaBonita(fechaISO) {
@@ -84,14 +76,12 @@ function fechaBonita(fechaISO) {
   return texto[0].toUpperCase() + texto.slice(1);
 }
 
-const formatoMomentoPortal = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-
 /** Título y detalle de un día, en palabras: lo usan la tarjeta de hoy y la lista de la semana */
 function describirDiaPortal(asignacion) {
   if (!asignacion) return { titulo: "Sin turno publicado", detalle: "", variante: "vacio" };
   if (asignacion.tipo === TIPOS_DIA.DESCANSO) return { titulo: "Descanso", detalle: "", variante: "descanso" };
   if (asignacion.tipo === TIPOS_DIA.AUSENCIA) {
-    return { titulo: "Ausencia", detalle: nombreAusencia(asignacion.tipoAusencia), variante: "ausencia" };
+    return { titulo: "Ausencia", detalle: nombreTipoAusencia(asignacion.tipoAusencia), variante: "ausencia" };
   }
   const jornada = obtenerJornada(asignacion.horaInicio);
   const horas = calcularHoras(asignacion.horaInicio, asignacion.horaFin);
@@ -176,7 +166,7 @@ async function pintarSemana() {
   // ¿Ya se publicó?
   portal.estado.className = horario.publicada ? "portal__estado portal__estado--ok" : "portal__estado";
   portal.estado.textContent = horario.publicada
-    ? `Publicado por tu líder el ${formatoMomentoPortal.format(new Date(horario.publicadaEn))}` // sin punto: ya termina en "p. m."
+    ? `Publicado por tu líder el ${formatearMomento(horario.publicadaEn)}` // sin punto: ya termina en "p. m."
     : "Tu líder todavía no ha publicado esta semana.";
 
   actualizarBotonesVolver();
@@ -289,9 +279,12 @@ async function abrirSolicitud(fecha) {
   }
   solicitudUI.formulario.elements.tipoSolicitud.value = disponibles[0];
   if (tieneTurno) {
+    // Arranca con su horario actual
     solicitudUI.inicio.value = asignacion.horaInicio;
     solicitudUI.fin.value = asignacion.horaFin;
+    await llenarHorariosSolicitud(fecha);
   }
+  actualizarHorarioSolicitud();
 
   // Compañeros y días para el intercambio (los días de esa semana, de hoy en adelante)
   const companeros = await api.companerosParaIntercambio(estadoPortal.usuario.id);
@@ -303,6 +296,21 @@ async function abrirSolicitud(fecha) {
 
   actualizarCamposSolicitud();
   solicitudUI.dialogo.showModal();
+}
+
+/** "Horarios de siempre" para "Cambiar mi horario": los de su equipo (los define su líder) */
+async function llenarHorariosSolicitud(fecha) {
+  const lunes = aFechaISO(obtenerLunes(new Date(`${fecha}T00:00`)));
+  const equipo = await api.horarioDeMiEquipo(estadoPortal.usuario.id, lunes);
+  pintarHorariosRapidos(solicitudUI.rapidos, equipo.horarios);
+}
+
+/** Muestra las horas y el resumen; marca el horario de siempre que coincida */
+function actualizarHorarioSolicitud() {
+  const entrada = solicitudUI.inicio.value;
+  const salida = solicitudUI.fin.value;
+  marcarHorarioRapido(solicitudUI.rapidos, entrada, salida);
+  pintarResumenHorario(solicitudUI.resumenHorario, entrada, salida);
 }
 
 /** Llena un <select> con pares [valor, texto]; con "vacia", agrega primero una opción vacía */
@@ -485,7 +493,7 @@ async function pintarEquipo() {
   portal.equipoEstado.className = horario.publicada ? "portal__estado portal__estado--ok" : "portal__estado";
   const dias = obtenerDiasSemana(lunesPedido);
   portal.equipoEstado.textContent = horario.publicada
-    ? `Publicado el ${formatoMomentoPortal.format(new Date(horario.publicadaEn))}`
+    ? `Publicado el ${formatearMomento(horario.publicadaEn)}`
     : `Tu líder todavía no ha publicado la semana de ${formatearRango(dias[0], dias[6])}.`;
   actualizarBotonesVolver();
 
@@ -648,6 +656,16 @@ portal.dias.addEventListener("click", (evento) => {
 solicitudUI.formulario.addEventListener("change", (evento) => {
   if (evento.target.name === "tipoSolicitud") actualizarCamposSolicitud();
 });
+solicitudUI.inicio.addEventListener("input", actualizarHorarioSolicitud);
+solicitudUI.fin.addEventListener("input", actualizarHorarioSolicitud);
+// Toque en un horario de siempre: llena la entrada y la salida
+solicitudUI.rapidos.addEventListener("click", (evento) => {
+  const boton = evento.target.closest(".horario-rapido");
+  if (!boton) return;
+  solicitudUI.inicio.value = boton.dataset.inicio;
+  solicitudUI.fin.value = boton.dataset.fin;
+  actualizarHorarioSolicitud();
+});
 solicitudUI.formulario.addEventListener("submit", enviarSolicitud);
 solicitudUI.botonCancelar.addEventListener("click", () => solicitudUI.dialogo.close());
 // Un solo escuchador para los botones de las dos listas (aceptar, no aceptar, cancelar)
@@ -695,7 +713,7 @@ portal.botonSalir.addEventListener("click", async () => {
   estadoPortal.usuario = usuario;
 
   const equipos = await api.listarEquipos();
-  portal.avatar.textContent = inicialesDe(usuario.nombre);
+  portal.avatar.textContent = obtenerIniciales(usuario.nombre);
   portal.nombre.textContent = usuario.nombre;
   portal.equipo.textContent = `Equipo ${equipos.find((e) => e.id === usuario.equipoId)?.nombre ?? ""}`;
   portal.saludo.textContent = `Hola, ${usuario.nombre.split(" ")[0]}`;

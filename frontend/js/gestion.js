@@ -45,6 +45,80 @@ async function renderizarGestion() {
     `Equipo ${estado.equipo.nombre}: agrega o desactiva personas, sus restricciones y su correo, y organiza las zonas y los puestos.`;
   pintarPersonalGestion();
   pintarZonasGestion();
+  pintarHorariosGestion();
+}
+
+/* ============================================================
+   HORARIOS DEL EQUIPO
+   ============================================================ */
+
+/** La tabla: una fila por jornada, con la entrada de 8 h y la de 9 h (y la salida al lado) */
+function pintarHorariosGestion() {
+  elementos.horariosError.textContent = "";
+  elementos.horariosFilas.replaceChildren(
+    ...Object.keys(JORNADAS).map((jornada) => {
+      const fila = document.createElement("tr");
+      const nombre = document.createElement("th");
+      nombre.scope = "row";
+      nombre.className = `horarios-equipo__jornada horarios-equipo__jornada--${jornada.toLowerCase()}`;
+      nombre.textContent = JORNADAS[jornada];
+      fila.append(nombre);
+
+      for (const horas of [CONFIG.HORAS_DIA_NORMAL, CONFIG.HORAS_DIA_LARGO]) {
+        const celda = document.createElement("td");
+        const campo = document.createElement("input");
+        campo.type = "time";
+        campo.className = "formulario__control horarios-equipo__entrada";
+        campo.min = CONFIG.HORA_APERTURA;
+        campo.max = CONFIG.HORA_CIERRE;
+        campo.dataset.jornada = jornada;
+        campo.dataset.horas = horas;
+        campo.value = estado.equipo.horarios[jornada][horas].horaInicio;
+        campo.setAttribute("aria-label", `Entrada de la jornada ${JORNADAS[jornada]} en días de ${horas} h`);
+        const salida = document.createElement("span");
+        salida.className = "horarios-equipo__salida";
+        celda.append(campo, salida);
+        fila.append(celda);
+      }
+      return fila;
+    })
+  );
+  actualizarSalidasHorarios();
+}
+
+/** Al lado de cada entrada: "sale 2:30 p.m." (en rojo si se pasa del cierre) */
+function actualizarSalidasHorarios() {
+  for (const campo of elementos.horariosFilas.querySelectorAll("input[data-jornada]")) {
+    const salida = campo.nextElementSibling;
+    if (!campo.value) {
+      salida.textContent = "";
+      continue;
+    }
+    const fin = calcularSalida(campo.value, Number(campo.dataset.horas));
+    salida.textContent = `sale ${formatearHora(fin)}`;
+    salida.classList.toggle("horarios-equipo__salida--error", Boolean(fueraDeHorario(campo.value, fin)));
+  }
+}
+
+/** "Guardar horarios" */
+async function guardarHorarios(evento) {
+  evento.preventDefault();
+  elementos.horariosError.textContent = "";
+  elementos.horariosOk.textContent = "";
+
+  const entradas = {};
+  for (const campo of elementos.horariosFilas.querySelectorAll("input[data-jornada]")) {
+    entradas[campo.dataset.jornada] ??= {};
+    entradas[campo.dataset.jornada][campo.dataset.horas] = campo.value;
+  }
+  try {
+    await api.actualizarHorariosEquipo(estado.equipo.id, entradas);
+  } catch (error) {
+    elementos.horariosError.textContent = error.message;
+    return;
+  }
+  await recargarEquipo(); // vuelve a pedir el equipo con sus horarios nuevos y redibuja
+  elementos.horariosOk.textContent = "Horarios guardados. Ya salen al asignar un turno y en el generador.";
 }
 
 /** La lista de personas, según lo que se busque y si se muestran las desactivadas */
@@ -182,7 +256,11 @@ function abrirDialogoPersona(personaId) {
   elementos.personaCorreo.value = persona?.correo ?? "";
 
   // Tipo de restricción y casillas marcadas
-  const marcados = new Set(persona?.puestosPermitidos ?? persona?.puestosNoPermitidos ?? []);
+  const marcados = new Set(
+    persona?.puestosPermitidos?.length
+      ? persona.puestosPermitidos
+      : persona?.puestosNoPermitidos ?? []
+  );
   const tipo = persona?.puestosPermitidos?.length ? "SOLO_PUEDE" : persona?.puestosNoPermitidos?.length ? "NO_PUEDE" : "NINGUNA";
   elementos.formPersona.elements.restriccion.value = tipo;
   llenarCasillasPuestos(marcados);

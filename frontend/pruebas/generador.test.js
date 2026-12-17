@@ -330,3 +330,36 @@ test("los puestos con AM o PM en el nombre los cubre, cuando se puede, gente de 
   const coinciden = conJornada.filter(({ a, puesto }) => app.obtenerJornada(a.horaInicio) === jornadaDelNombre(puesto)).length;
   assert.ok(coinciden / conJornada.length >= 0.8, `Solo ${coinciden} de ${conJornada.length} turnos en puestos AM/PM son de esa jornada`);
 });
+
+test("si una jornada no tuvo turnos, usa los horarios DEL EQUIPO (no los de config.js)", () => {
+  const app = cargarApp(personalInventado(3));
+  // Horarios de un área cualquiera (p. ej. Guardavidas): AM entra a las 7:30, Día a las 9:30, PM a las 12:30
+  const delEquipo = {
+    AM: { 8: { horaInicio: "07:30", horaFin: "16:00" }, 9: { horaInicio: "07:00", horaFin: "16:30" } },
+    DIA: { 8: { horaInicio: "09:30", horaFin: "18:00" }, 9: { horaInicio: "09:00", horaFin: "18:30" } },
+    PM: { 8: { horaInicio: "12:30", horaFin: "21:00" }, 9: { horaInicio: "11:30", horaFin: "21:00" } },
+  };
+  // La semana solo tuvo turnos de PM: AM y Día salen de los horarios del equipo
+  const base = [{ tipo: "TURNO", puestoId: 1, horaInicio: "12:00", horaFin: "20:30" }];
+  const horarios = app.horariosDeLaSemana(base, delEquipo);
+  const texto = (h) => `${h.horaInicio}-${h.horaFin}`;
+
+  assert.equal(texto(app.elegirHorario("AM", 1, 8, horarios)), "07:30-16:00");
+  assert.equal(texto(app.elegirHorario("DIA", 1, 9, horarios)), "09:00-18:30");
+  assert.equal(texto(app.elegirHorario("PM", 1, 8, horarios)), "12:00-20:30"); // PM sí tuvo turnos: el de la semana
+});
+
+test("si un día de descanso ya tiene algo puesto a mano, el descanso se mueve a otro día libre", () => {
+  // La persona 12 descansa lunes y martes en la semana nueva (sus descansos de la base, corridos 2 días).
+  // El lunes ya tiene un turno de 10 h puesto a mano.
+  const lunes = "2026-11-09";
+  const turno = { personaId: 12, fecha: lunes, tipo: "TURNO", puestoId: 1, horaInicio: "06:00", horaFin: "16:30" };
+  const { asignaciones, avisos } = generar({ existentes: [turno] });
+  const suyas = [...asignaciones].filter((a) => a.personaId === 12);
+
+  assert.equal(suyas.filter((a) => a.fecha === lunes).length, 0, "No debe generar nada encima del turno puesto a mano");
+  assert.equal(suyas.filter((a) => a.tipo === "DESCANSO").length, 2, "Debe seguir teniendo 2 descansos");
+  // 4 turnos generados + el puesto a mano = 5 días de trabajo
+  assert.equal(suyas.filter((a) => a.tipo === "TURNO").length, 4);
+  assert.ok([...avisos].some((a) => a.texto.includes("su descanso pasó")), "Debe avisar que el descanso se movió");
+});

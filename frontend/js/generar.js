@@ -29,6 +29,7 @@ async function prepararSemanaSiguiente() {
     existentes,
     personal: estado.personal,
     puestos: estado.puestos,
+    horariosEquipo: estado.equipo.horarios, // si una jornada no tuvo turnos, los del equipo
   });
   const { avisos, horarios } = generado;
   // Cada asignación nueva queda guardada como del equipo que la generó

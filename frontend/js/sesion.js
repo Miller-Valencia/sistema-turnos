@@ -66,13 +66,15 @@ function llenarSelectorEquipos() {
    CAMBIAR DE EQUIPO
    ============================================================ */
 
-/** Pide las zonas, los puestos y el personal (activo) de un equipo y los deja en "estado" */
+/** Pide el equipo (con sus horarios), sus zonas, sus puestos y su personal activo, y los deja en "estado" */
 async function cargarDatosEquipo(equipoId) {
-  const [zonas, puestos, personal] = await Promise.all([
+  const [equipos, zonas, puestos, personal] = await Promise.all([
+    api.listarEquipos(), // otra vez: los horarios del equipo pudieron cambiar
     api.listarZonas(equipoId),
     api.listarPuestos(equipoId),
     api.listarColaboradores(equipoId),
   ]);
+  estado.equipos = equipos;
   estado.equipo = estado.equipos.find((equipo) => equipo.id === equipoId);
   estado.zonas = zonas;
   estado.puestos = puestos;
@@ -94,7 +96,7 @@ async function cambiarEquipo(equipoId) {
   mostrarVista();
 }
 
-/** Después de agregar o cambiar personal, zonas o puestos: vuelve a pedir los datos y redibuja */
+/** Después de agregar o cambiar personal, zonas, puestos u horarios: vuelve a pedir los datos y redibuja */
 async function recargarEquipo() {
   await cargarDatosEquipo(estado.equipo.id);
   mostrarVista();

@@ -1,7 +1,28 @@
 /**
- * Textos de las solicitudes, compartidos por la app del líder (index.html)
- * y la del trabajador (mi-horario.html): así las dos dicen lo mismo.
+ * Textos compartidos por la app del líder (index.html) y la del trabajador (mi-horario.html):
+ * así las dos dicen lo mismo y cada función existe una sola vez.
  */
+
+/**
+ * "Ana Pérez Gómez" -> "AP" (primer nombre + primer apellido).
+ * Lo que vaya entre paréntesis no cuenta: "Andrea Arango (prueba)" -> "AA".
+ */
+function obtenerIniciales(nombre) {
+  const palabras = nombre.replace(/\(.*\)/, "").trim().split(/\s+/);
+  // Con 4 o más palabras suele ser "Nombre Nombre Apellido Apellido"
+  const apellido = palabras.length >= 4 ? palabras[2] : palabras[1] ?? "";
+  return (palabras[0][0] + (apellido[0] ?? "")).toUpperCase();
+}
+
+/**
+ * Nombre de un tipo de ausencia a partir de su id: "INCAPACIDAD" -> "Incapacidad".
+ * Las ausencias anteriores a esta opción no tienen tipo: devuelve "sin tipo".
+ */
+function nombreTipoAusencia(id) {
+  return TIPOS_AUSENCIA.find((tipo) => tipo.id === id)?.nombre ?? "sin tipo";
+}
+
+/* ---------- Solicitudes ---------- */
 
 const TEXTO_TIPO_SOLICITUD = Object.freeze({
   [TIPOS_SOLICITUD.CAMBIO_HORARIO]: "Cambio de horario",
@@ -55,7 +76,7 @@ function lineasSolicitud(solicitud, nombres = {}) {
       return [`${fechaCorta(solicitud.fecha)} · no trabajar ese día`, `Tenía: ${textoAsignacion(antes)}`, sinCubrir];
     case TIPOS_SOLICITUD.AUSENCIA:
       return [
-        `${fechaCorta(solicitud.fecha)} · ${TIPOS_AUSENCIA.find((t) => t.id === solicitud.tipoAusencia)?.nombre ?? ""}`,
+        `${fechaCorta(solicitud.fecha)} · ${nombreTipoAusencia(solicitud.tipoAusencia)}`,
         ...(antes?.tipo === TIPOS_DIA.TURNO ? [`Tenía: ${textoAsignacion(antes)}`, sinCubrir] : []),
       ];
     default:

@@ -61,3 +61,15 @@ const formatoFechaLarga = new Intl.DateTimeFormat("es-CO", {
 function formatearFechaLarga(fecha){
   return formatoFechaLarga.format(fecha)
 }
+
+const formatoMomento = new Intl.DateTimeFormat("es-CO", {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** Un momento guardado como texto ISO, para mostrar: "10 nov, 3:20 p. m." (p. ej. cuándo se publicó) */
+function formatearMomento(textoISO) {
+  return formatoMomento.format(new Date(textoISO));
+}

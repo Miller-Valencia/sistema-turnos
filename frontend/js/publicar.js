@@ -5,17 +5,7 @@
  * Si después se cambia algo, se avisa "N cambios sin publicar" hasta volver a publicar.
  */
 
-const formatoMomento = new Intl.DateTimeFormat("es-CO", {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-/** "10 nov, 3:20 p. m." */
-function formatearMomento(textoISO) {
-  return formatoMomento.format(new Date(textoISO));
-}
+/* (formatearMomento está en fechas.js: la usa también la página del trabajador) */
 
 /** ¿Dos asignaciones dicen lo mismo? (mismo tipo, puesto, horas y tipo de ausencia) */
 function mismaAsignacion(a, b) {

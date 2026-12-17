@@ -33,6 +33,7 @@
     <script src="js/generar.js" defer></script>
     <script src="js/publicar.js" defer></script>
     <script src="js/panel.js" defer></script>
+    <script src="js/horario-turno.js" defer></script>
     <script src="js/formulario.js" defer></script>
     <script src="js/tablero.js" defer></script>
     <script src="js/textos.js" defer></script>
@@ -323,6 +324,23 @@
                     </div>
                     <div id="gestion-zonas" class="gestion__zonas"></div>
                 </section>
+
+                <!-- Horarios del equipo: cada área tiene los suyos (gestion.js) -->
+                <section class="tarjeta tablero__bloque" aria-labelledby="titulo-horarios-equipo">
+                    <h3 id="titulo-horarios-equipo" class="tablero__subtitulo">Horarios del equipo</h3>
+                    <p class="panel__ayuda">La hora de entrada de cada jornada. La salida se calcula sola: horas de trabajo + 30 min de almuerzo. Son los "horarios de siempre" al asignar un turno y los que usa "Generar semana siguiente".</p>
+                    <form id="form-horarios" class="horarios-equipo" novalidate>
+                        <table class="horarios-equipo__tabla">
+                            <thead>
+                                <tr><th scope="col">Jornada</th><th scope="col">Día de 8 h</th><th scope="col">Día de 9 h</th></tr>
+                            </thead>
+                            <tbody id="horarios-equipo-filas"></tbody>
+                        </table>
+                        <p id="horarios-error" class="formulario__error" role="alert"></p>
+                        <p id="horarios-ok" class="horarios-equipo__ok" role="status"></p>
+                        <button type="submit" class="boton boton--primario boton--chico">Guardar horarios</button>
+                    </form>
+                </section>
             </div>
         </section>
 
@@ -427,20 +445,28 @@
                     </select>
                 </div>
 
-                <div class="formulario__fila">
-                    <div class="formulario__grupo">
-                        <label class="formulario__etiqueta" for="campo-inicio">Hora de inicio</label>
-                        <input id="campo-inicio" name="horaInicio" type="time" class="formulario__control" required>
-                    </div>
-                    <div class="formulario__grupo">
-                        <label class="formulario__etiqueta" for="campo-fin">Hora de fin</label>
-                        <input id="campo-fin" name="horaFin" type="time" class="formulario__control" required>
-                    </div>
+                <!-- Horarios de siempre: un toque llena la entrada y la duración (formulario.js) -->
+                <div class="formulario__grupo">
+                    <p id="horarios-rapidos-titulo" class="formulario__etiqueta">Horarios de siempre</p>
+                    <div id="horarios-rapidos" class="horarios-rapidos" role="group" aria-labelledby="horarios-rapidos-titulo"></div>
                 </div>
 
-                <p class="formulario__resumen">
-                    Horas trabajadas: <output id="campo-horas" for="campo-inicio campo-fin">—</output>
-                </p>
+                <!-- Otro horario: entrada y salida libres (p. ej. 10 h u 8.5 h) -->
+                <fieldset class="horario-manual">
+                    <legend class="formulario__etiqueta">Otro horario</legend>
+                    <div class="formulario__fila">
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="campo-inicio">Entrada</label>
+                            <input id="campo-inicio" name="horaInicio" type="time" class="formulario__control" required>
+                        </div>
+                        <div class="formulario__grupo">
+                            <label class="formulario__etiqueta" for="campo-fin">Salida</label>
+                            <input id="campo-fin" name="horaFin" type="time" class="formulario__control" required>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <p id="campo-horas" class="horario-resumen" aria-live="polite"></p>
             </div>
 
             <!-- Solo se ve cuando el tipo de día es "Ausencia" -->
@@ -553,7 +579,7 @@
 
             <div class="horarios-usados">
                 <h3 class="avisos__titulo">Horarios</h3>
-                <p class="panel__ayuda">Los mismos de la semana anterior. Después de guardar puedes cambiar la hora de cualquier persona.</p>
+                <p class="panel__ayuda">Los de la semana anterior; si una jornada no tuvo turnos, los horarios del equipo. Después de guardar puedes cambiar la hora de cualquier persona.</p>
                 <ul id="generar-horarios" class="horarios-usados__lista"></ul>
             </div>
 

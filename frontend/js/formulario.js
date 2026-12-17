@@ -73,28 +73,29 @@ function actualizarCamposSegunTipo() {
   }
 }
 
-/** Calcula y muestra las horas trabajadas mientras se escriben las horas */
+/** Con la entrada y la salida muestra las horas y el resumen mientras se escribe (horario-turno.js) */
 function actualizarHoras() {
   const inicio = elementos.campoInicio.value;
   const fin = elementos.campoFin.value;
+  marcarHorarioRapido(elementos.horariosRapidos, inicio, fin);
 
-  if (!inicio || !fin) {
-    elementos.campoHoras.textContent = "—";
-    return;
-  }
+  // Lo que impide guardar (salida antes de la entrada, fuera de 6:00 a.m.–9:00 p.m.) se avisa ya.
+  // Un turno que no es de 8 ni 9 h sí se puede guardar: el resumen lo muestra en ámbar
+  const { problema } = pintarResumenHorario(elementos.campoHoras, inicio, fin);
+  if (problema) mostrarError(problema, "horas");
+  else limpiarError("horas"); // Solo borra errores de horas, no p. ej. "Selecciona un puesto"
+}
 
-  try {
-    const horas = calcularHoras(inicio, fin);
-    elementos.campoHoras.textContent = `${horas} h`;
+/** "Horarios de siempre": los del equipo (cada líder los define en "Personal y puestos") */
+function llenarHorariosRapidos() {
+  pintarHorariosRapidos(elementos.horariosRapidos, estado.equipo.horarios);
+}
 
-    // Dentro del horario de Comfama (6:00 a 21:00) y de 8 o 9 h de trabajo
-    const problema = fueraDeHorario(inicio, fin) ?? duracionNoPermitida(inicio, fin);
-    if (problema) mostrarError(problema, "horas");
-    else limpiarError("horas"); // Solo borra errores de horas, no p. ej. "Selecciona un puesto"
-  } catch (error) {
-    elementos.campoHoras.textContent = "—";
-    mostrarError(error.message, "horas");
-  }
+/** Toque en un horario de siempre: llena la entrada y la salida */
+function elegirHorarioRapido(boton) {
+  elementos.campoInicio.value = boton.dataset.inicio;
+  elementos.campoFin.value = boton.dataset.fin;
+  actualizarHoras();
 }
 
 /**
@@ -110,6 +111,7 @@ function abrirFormulario(personaId, fechaISO) {
 
   elementos.formulario.reset();
   limpiarError();
+  llenarHorariosRapidos();
 
   if (existente) {
     elementos.formulario.elements.tipo.value = existente.tipo;
@@ -154,7 +156,7 @@ function validarFormulario() {
     return { mensaje: "Selecciona un puesto.", origen: "puesto" };
   }
   if (!elementos.campoInicio.value || !elementos.campoFin.value) {
-    return { mensaje: "Escribe la hora de inicio y la hora de fin.", origen: "horas" };
+    return { mensaje: "Toca un horario de siempre, o escribe la entrada y la salida.", origen: "horas" };
   }
 
   try {
@@ -163,9 +165,9 @@ function validarFormulario() {
     return { mensaje: error.message, origen: "horas" };
   }
 
-  const { value: inicio } = elementos.campoInicio;
-  const { value: fin } = elementos.campoFin;
-  const problema = fueraDeHorario(inicio, fin) ?? duracionNoPermitida(inicio, fin);
+  // Solo bloquea salirse del horario de Comfama. Que no sea de 8 ni 9 h (p. ej. 10 h u 8.5 h)
+  // NO bloquea: queda como aviso en "Reglas de la semana"
+  const problema = fueraDeHorario(elementos.campoInicio.value, elementos.campoFin.value);
   if (problema) return { mensaje: problema, origen: "horas" };
 
   // Restricciones: la misma regla que usa el generador (puedeHacer en generador.js)
