@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Entity
@@ -34,7 +35,7 @@ public class Publicacion {
     private LocalDate lunes;
 
     @Column(nullable = false)
-    private LocalTime publicadoEn;
+    private LocalDateTime publicadaEn;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "publicada_por", nullable = false)
