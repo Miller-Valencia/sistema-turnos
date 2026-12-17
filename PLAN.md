@@ -43,8 +43,14 @@ co.comfama.turnos
 ├── entity/            Equipo                        las 13 tablas
 ├── dto/               EquipoRequest, EquipoResponse lo que entra y sale por la API
 ├── exception/         ReglaNegocioException, manejador global de errores
-└── config/            CORS y seguridad
+├── security/          SeguridadConfig (rutas y roles), PasswordConfig (BCrypt),
+│                      UsuarioDetallesService (busca usuario por correo), UsuarioAutenticado
+└── config/            CorsConfig
 ```
+
+**Contraseñas:** se guarda solo el hash BCrypt en `usuario.contrasena_hash`; se comparan con
+`passwordEncoder.matches(...)` y nunca salen en un DTO. La dependencia `spring-boot-starter-security`
+se agrega al llegar a `Usuario` y al login: antes bloquearía todas las rutas (401) y estorbaría para probar.
 
 Recorrido de una petición:
 `Controller → Service (interfaz) → ServiceImpl → Repository → PostgreSQL`
@@ -84,7 +90,8 @@ Recorrido de una petición:
 - [ ] Servicios con las reglas (copiar las de `api.js`; las pruebas dicen cuáles son)
 - [ ] Controladores con las mismas rutas que están comentadas en `api.js` (p. ej. `GET /equipos`)
 - [ ] `guardarAsignaciones` como transacción (`@Transactional`)
-- [ ] Autenticación real: contraseña cifrada (BCrypt), roles ADMIN / LIDER / COLABORADOR
+- [ ] Autenticación real (paquete `security/`): agregar `spring-boot-starter-security` al `pom.xml`,
+      contraseña cifrada (BCrypt), roles ADMIN / LIDER / COLABORADOR
 - [ ] CORS para el frontend
 - [ ] Perfil de desarrollo con valores por defecto y perfil de pruebas (H2 o Testcontainers)
 - [ ] En `api.js`: cuando `CONFIG.API_URL` tenga valor, usar `fetch`; el modo demo queda para pruebas
@@ -101,3 +108,14 @@ Recorrido de una petición:
 - [x] `.gitignore` revisado: ignora `personal.js`, `.idea`, `target/`, `.env` y `.vscode`
 - [x] `.claude/` agregado al `.gitignore` (falta sacarlo de git: `git rm -r --cached frontend/.claude`)
 - [ ] README con cómo correr todo (cuando exista el backend)
+
+## Fase 5: auditoría final antes de entregar
+
+- [ ] Errores: revisar cada regla de `api.test.js` contra el backend (que el servidor las cumpla todas)
+- [ ] Código duplicado: lógica repetida entre servicios o entre frontend y backend
+- [ ] Código muerto: funciones, clases o archivos que ya no se usan (p. ej. el modo demo si ya no hace falta)
+- [ ] Seguridad: que cada ruta pida el rol correcto, que ninguna respuesta lleve `contrasenaHash`,
+      que no haya contraseñas ni datos reales en git
+- [ ] Pruebas: que todas pasen (frontend y backend) y que cada servicio tenga las suyas
+- [ ] Orden: nombres consistentes, comentarios al día, `PLAN.md` y README actualizados
+- [ ] Prueba completa a mano: admin, líder y colaborador, de principio a fin
