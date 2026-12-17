@@ -4,6 +4,9 @@
 # Editor
 .vscode/
 
+# Configuración local de Claude (vista previa del frontend)
+.claude/
+
 # Backend (Maven/Java)
 backend/**/target/
 *.log

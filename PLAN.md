@@ -29,7 +29,50 @@ Se va marcando a medida que avanzamos. Última actualización: 17 de diciembre d
 
 ## Fase 3: construir el backend (Spring Boot + PostgreSQL)
 
-Lo escribe Miller; Claude guía paso a paso y revisa.
+Lo escribe Miller; Claude guía paso a paso y revisa. Se trabaja en la rama `backend`;
+`main` siempre tiene la demo funcionando.
+
+### Arquitectura: por capas, servicios con interfaz + `Impl` (acordado el 17 dic 2026)
+
+```
+co.comfama.turnos
+├── controller/        EquipoController              recibe la petición HTTP y responde
+├── service/           EquipoService (interfaz)      el contrato: qué se puede hacer
+│   └── impl/          EquipoServiceImpl             las REGLAS (las de api.js)
+├── repository/        EquipoRepository              solo habla con la base de datos
+├── entity/            Equipo                        las 13 tablas
+├── dto/               EquipoRequest, EquipoResponse lo que entra y sale por la API
+├── exception/         ReglaNegocioException, manejador global de errores
+└── config/            CORS y seguridad
+```
+
+Recorrido de una petición:
+`Controller → Service (interfaz) → ServiceImpl → Repository → PostgreSQL`
+
+| Capa | Hace | Nunca hace |
+|---|---|---|
+| Controller | Recibe la petición, revisa el formato (`@Valid`), llama al servicio y devuelve un DTO | Reglas de negocio |
+| ServiceImpl | Todas las reglas, con `@Transactional`. Si una falla, lanza `ReglaNegocioException` (el `errorApi` de Java) | Hablar de HTTP |
+| Repository | Consultas a la base | Decidir nada |
+| Entity | Representar tablas | Salir hacia el frontend: para eso están los DTO |
+
+**Convenciones**
+- Nombres: palabra del negocio en español + terminación técnica en inglés
+  (`EquipoService`, `EquipoServiceImpl`, `EquipoRepository`, `EquipoController`).
+- Entidades con `@Getter @Setter @NoArgsConstructor`, sin `@Data`.
+- El controlador recibe y devuelve DTO, nunca entidades.
+- Las rutas son las que están comentadas en `api.js` (p. ej. `GET /equipos`).
+- Cada `ServiceImpl` lleva sus pruebas. La lista de qué probar sale de `pruebas/api.test.js`.
+- La contraseña de la base nunca va en el código: se usan `${DB_URL}`, `${DB_USERNAME}` y `${DB_PASSWORD}`.
+
+### Forma de trabajar en cada sesión
+
+1. Leer este plan para saber dónde vamos.
+2. Una sola pieza por vez (por ejemplo, la entidad `Equipo`).
+3. Miller la escribe y la corre; Claude la revisa.
+4. Cuando funciona: Miller hace el commit y se marca el paso aquí.
+
+### Pasos
 
 - [x] Diseño de tablas (aprobado el 17 dic 2026). 13 tablas: equipo, horario_equipo, zona,
       puesto, actividad_puesto, colaborador (con `es_apoyo` y `horas_semanales`),
@@ -56,5 +99,5 @@ Lo escribe Miller; Claude guía paso a paso y revisa.
       y el otro zip trae archivos `.idea/workspace.xml`. No compartirlos; para un zip que se
       vaya a enviar usar `git archive -o turnos.zip HEAD` (solo lleva lo que está en git).
 - [x] `.gitignore` revisado: ignora `personal.js`, `.idea`, `target/`, `.env` y `.vscode`
-- [ ] Agregar `frontend/.claude/` al `.gitignore` (configuración local de la vista previa)
+- [x] `.claude/` agregado al `.gitignore` (falta sacarlo de git: `git rm -r --cached frontend/.claude`)
 - [ ] README con cómo correr todo (cuando exista el backend)
