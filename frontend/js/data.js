@@ -21,6 +21,8 @@ const TIPOS_AUSENCIA = [
   { id: "CALAMIDAD", nombre: "Calamidad" },
   { id: "PERMISO_SINDICAL", nombre: "Permiso sindical" },
   { id: "LICENCIA", nombre: "Licencia" }, // Aplica para todo tipo de licencias
+  { id: "PAUSAS_QUE_INSPIRAN", nombre: "Pausas que inspiran" },
+  { id: "VIERNES_CORTO", nombre: "Viernes corto" },
   { id: "VACACIONES", nombre: "Vacaciones" },
 ];
 
