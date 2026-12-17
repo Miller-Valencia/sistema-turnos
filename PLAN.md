@@ -77,6 +77,16 @@ Recorrido de una petición:
 2. Una sola pieza por vez (por ejemplo, la entidad `Equipo`).
 3. Miller la escribe y la corre; Claude la revisa.
 4. Cuando funciona: Miller hace el commit y se marca el paso aquí.
+   Commits pequeños: uno por cada entidad (y luego por cada repositorio, servicio o controlador).
+
+Orden de construcción (acordado el 17 dic 2026):
+- **Fase A: todas las entidades primero**, en el orden del plan (dependen unas de otras y así
+  la base queda completa y coherente). Un commit por entidad.
+- **Fase B: tema por tema**, cada uno de punta a punta: repositorio → servicio → controlador →
+  probar la ruta. Un commit por cada paso. Así cada tema se puede probar apenas se termina
+  y el patrón se aprende en Equipo y se repite en los demás.
+Las reglas de cada servicio salen de `frontend/js/api.js` y `frontend/pruebas/api.test.js`;
+las rutas de los controladores, de los comentarios de `api.js`.
 
 ### Pasos
 
@@ -85,10 +95,11 @@ Recorrido de una petición:
       restriccion_puesto, usuario (separado de colaborador: quien entra a la app),
       asignacion (única por colaborador + fecha), publicacion, publicacion_asignacion (copia,
       sin llaves foráneas obligatorias), solicitud (`antes` en jsonb) y prestamo
-- [ ] Entidades JPA y repositorios, en este orden: equipo → zona → puesto → colaborador →
+- [ ] Fase A, entidades JPA en este orden: equipo → zona → puesto → colaborador →
       usuario → asignación → el resto
-- [ ] Servicios con las reglas (copiar las de `api.js`; las pruebas dicen cuáles son)
-- [ ] Controladores con las mismas rutas que están comentadas en `api.js` (p. ej. `GET /equipos`)
+- [ ] Fase B, por tema (repositorio → servicio → controlador → probar): equipo → zona → puesto →
+      colaborador → asignación → publicación → portal → solicitud → préstamo.
+      Reglas: las de `api.js` (las pruebas dicen cuáles son); rutas: las comentadas en `api.js`
 - [ ] `guardarAsignaciones` como transacción (`@Transactional`)
 - [ ] Autenticación real (paquete `security/`): agregar `spring-boot-starter-security` al `pom.xml`,
       contraseña cifrada (BCrypt), roles ADMIN / LIDER / COLABORADOR
