@@ -105,7 +105,8 @@ async function guardarBorrador() {
   elementos.botonGenerarGuardar.disabled = true; // evita guardar dos veces con doble clic
 
   try {
-    await Promise.all(asignaciones.map((asignacion) => api.guardarAsignacion(asignacion)));
+    // Todo o nada: si una asignación falla, la semana no queda a medias (ver api.guardarAsignaciones)
+    await api.guardarAsignaciones(asignaciones);
   } catch (error) {
     await avisar({ titulo: "No se pudo guardar la semana", mensaje: error.message, tipo: "error" });
     elementos.botonGenerarGuardar.disabled = false;

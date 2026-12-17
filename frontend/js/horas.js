@@ -46,6 +46,12 @@ function calcularSalida(entrada, horas) {
  * Ejemplo: calcularHoras("06:00", "14:30") -> 8
  */
 function calcularHoras(horaInicio, horaFin) {
+    // Las horas tienen que venir como "HH:MM" (00:00 a 23:59); si no, las cuentas darían cualquier cosa
+    const horaValida = (hora) => /^([01]\d|2[0-3]):[0-5]\d$/.test(hora ?? "");
+    if (!horaValida(horaInicio) || !horaValida(horaFin)) {
+        throw new Error("El horario del turno no es válido: usa horas como 06:00 o 14:30.");
+    }
+
     const inicio = aMinutos(horaInicio);
     const fin = aMinutos(horaFin);
     const duracion = fin - inicio;

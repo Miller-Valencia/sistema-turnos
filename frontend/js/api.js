@@ -83,70 +83,28 @@ function errorApi(mensaje) {
   throw new Error(mensaje);
 }
 
-/** Calcula la hora de salida según la entrada y las horas trabajadas. */
-function calcularSalida(horaInicio, horasTrabajo) {
-  if (!/^\d{2}:\d{2}$/.test(horaInicio ?? "")) {
-    errorApi("La hora de entrada no es válida.");
-  }
-
-  const [horas, minutos] = horaInicio.split(":").map(Number);
-
-  if (horas > 23 || minutos > 59) {
-    errorApi("La hora de entrada no es válida.");
-  }
-
-  const minutosInicio = horas * 60 + minutos;
-  const minutosSalida =
-    minutosInicio + horasTrabajo * 60 + CONFIG.MINUTOS_ALMUERZO;
-
-  const horaCierre = CONFIG.HORA_CIERRE.split(":");
-  const minutosCierre = Number(horaCierre[0]) * 60 + Number(horaCierre[1]);
-
-  if (minutosSalida > minutosCierre) {
-    errorApi("El turno supera el horario de cierre de Comfama.");
-  }
-
-  const horaSalida = Math.floor(minutosSalida / 60);
-  const minutoSalida = minutosSalida % 60;
-
-  return `${String(horaSalida).padStart(2, "0")}:${String(minutoSalida).padStart(2, "0")}`;
-}
-
-/** Calcula las horas trabajadas entre la entrada y la salida, descontando almuerzo. */
-function calcularHoras(horaInicio, horaFin) {
-  if (
-    !/^\d{2}:\d{2}$/.test(horaInicio ?? "") ||
-    !/^\d{2}:\d{2}$/.test(horaFin ?? "")
-  ) {
-    errorApi("El horario del turno no es válido.");
-  }
-
-  const [horaEntrada, minutoEntrada] = horaInicio.split(":").map(Number);
-  const [horaSalida, minutoSalida] = horaFin.split(":").map(Number);
-
-  if (
-    horaEntrada > 23 || minutoEntrada > 59 ||
-    horaSalida > 23 || minutoSalida > 59
-  ) {
-    errorApi("El horario del turno no es válido.");
-  }
-
-  const entrada = horaEntrada * 60 + minutoEntrada;
-  const salida = horaSalida * 60 + minutoSalida;
-
-  const minutosTrabajados =
-    salida - entrada - CONFIG.MINUTOS_ALMUERZO;
-
-  if (minutosTrabajados <= 0) {
-    errorApi("La hora de salida debe ser posterior a la de entrada.");
-  }
-
-  return minutosTrabajados / 60;
-}
+/* (calcularSalida y calcularHoras están en horas.js: la api usa esas mismas.
+   El cierre de Comfama se revisa aparte, con fueraDeHorario) */
 
 /** ¿La persona sigue trabajando? (los datos viejos no traen el campo: cuentan como activos) */
 function estaActivo(colaborador) {
   return colaborador.activo !== false;
+}
+
+/**
+ * ¿Es el cupo de APOYO del equipo? No es una persona del personal: cada día viene alguien
+ * distinto de una empresa tercera. Solo tiene turnos, no tiene límite de horas ni entra a la app.
+ * El nombre de quien vino ese día se guarda en la asignación (nombreApoyo).
+ */
+function esApoyo(colaborador) {
+  return colaborador?.apoyo === true;
+}
+
+/** Nombre de quien hizo una asignación: el de la persona o, si es el apoyo, el de quien vino ese día */
+function nombreEnAsignacion(colaborador, asignacion) {
+  if (!colaborador) return "—";
+  if (esApoyo(colaborador)) return asignacion?.nombreApoyo ? `${asignacion.nombreApoyo} (apoyo)` : colaborador.nombre;
+  return colaborador.nombre;
 }
 
 /** Ids del personal ACTUAL (y activo) de un equipo */
@@ -549,6 +507,15 @@ function validarLimiteSemanalDeCambios(cambios) {
 function aplicarSolicitud(solicitud) {
   const { tipo, solicitanteId, fecha, equipoId } = solicitud;
 
+  // Quien pidió (y el compañero, en un intercambio) tiene que seguir activo y en este equipo
+  const nombreEquipoDe = (id) => datos().equipos.find((e) => e.id === id)?.nombre ?? "otro equipo";
+  for (const personaId of [solicitanteId, solicitud.companeroId].filter(Boolean)) {
+    const persona = datos().colaboradores.find((c) => c.id === personaId);
+    if (!persona || !estaActivo(persona) || persona.equipoId !== equipoId) {
+      errorApi(`${persona?.nombre ?? "Esa persona"} ya no está activa en este equipo. Rechaza la solicitud.`);
+    }
+  }
+
   const actual = asignacionReal(solicitanteId, fecha);
 
   const sigueConTurno =
@@ -593,6 +560,14 @@ function aplicarSolicitud(solicitud) {
     );
 
   } else if (tipo === TIPOS_SOLICITUD.AUSENCIA) {
+    // Si ese día trabaja prestada en otro equipo, ese día es de ese equipo: no se pisa su turno
+    if (actual && actual.equipoId !== equipoId) {
+      errorApi(
+        `Ese día está programada en ${nombreEquipoDe(actual.equipoId)} (préstamo). ` +
+        "Pídele a ese líder que marque la ausencia, o rechaza la solicitud."
+      );
+    }
+
     ponerAsignacion(
       solicitanteId,
       fecha,
@@ -607,6 +582,22 @@ function aplicarSolicitud(solicitud) {
     // INTERCAMBIO: cada persona recibe lo que tenía la otra.
     const companeroId = solicitud.companeroId;
     const dias = [...new Set([fecha, solicitud.fechaCompanero])];
+
+    // Lo mismo que se revisó al pedirlo, otra vez: el calendario pudo cambiar mientras esperaba
+    // (p. ej. a uno de los dos lo prestaron a otro equipo, o le marcaron una ausencia)
+    for (const dia of dias) {
+      for (const asignacion of [asignacionReal(solicitanteId, dia), asignacionReal(companeroId, dia)]) {
+        if (asignacion && asignacion.equipoId !== equipoId) {
+          errorApi(
+            `Uno de esos días ya es de ${nombreEquipoDe(asignacion.equipoId)} (préstamo): ` +
+            "el calendario cambió después de la solicitud. Rechaza la solicitud."
+          );
+        }
+        if (asignacion?.tipo === TIPOS_DIA.AUSENCIA) {
+          errorApi("Uno de esos días ahora tiene una ausencia: el calendario cambió después de la solicitud. Rechaza la solicitud.");
+        }
+      }
+    }
 
     const problema = problemaDeRestriccionEnIntercambio(
       solicitanteId,
@@ -778,7 +769,9 @@ const api = {
   usuariosDePrueba() {
     if (!this.modoDemo()) return [];
     const { usuarios, colaboradores } = datos();
-    const conCorreo = colaboradores.filter((c) => c.correo && estaActivo(c)).slice(0, 2);
+    // Solo personas INVENTADAS (@demo.test): en la página de ingreso nunca se muestra un nombre real
+    const esDePrueba = (c) => c.correo?.toLowerCase().endsWith("@demo.test");
+    const conCorreo = colaboradores.filter((c) => esDePrueba(c) && estaActivo(c)).slice(0, 2);
     return [...copiar(usuarios), ...conCorreo.map(usuarioDeColaborador)];
   },
 
@@ -801,7 +794,7 @@ const api = {
       ...copiar(equipo),
       liderNombre: usuarios.find((u) => u.id === equipo.liderId)?.nombre ?? "Sin líder",
       horarios: horariosCompletos(entradasDe(equipo)),
-      cantidadPersonal: colaboradores.filter((c) => c.equipoId === equipo.id && estaActivo(c)).length,
+      cantidadPersonal: colaboradores.filter((c) => c.equipoId === equipo.id && estaActivo(c) && !esApoyo(c)).length,
     }));
   },
 
@@ -817,8 +810,13 @@ const api = {
     if (base.equipos.some((e) => e.nombre.toLowerCase() === nombre.trim().toLowerCase())) {
       errorApi(`Ya existe un equipo llamado "${nombre.trim()}".`);
     }
-    if (base.usuarios.some((u) => u.correo.toLowerCase() === liderCorreo.trim().toLowerCase())) {
-      errorApi(`El correo ${liderCorreo.trim()} ya tiene usuario.`);
+    if (!FORMATO_CORREO.test(liderCorreo.trim())) errorApi("El correo del líder no tiene un formato válido.");
+    if (copiarPuestosDe != null && !base.equipos.some((e) => e.id === copiarPuestosDe)) {
+      errorApi("No se encontró el equipo del que se van a copiar los puestos.");
+    }
+    // Revisa líderes, admin Y colaboradores: con un correo repetido, esa persona entraría como líder
+    if (correoEnUso(liderCorreo.trim(), null)) {
+      errorApi(`El correo ${liderCorreo.trim()} ya lo usa otra persona.`);
     }
 
     const equipoId = base.siguienteId++;
@@ -878,9 +876,61 @@ const api = {
    */
   async listarColaboradores(equipoId, { incluirInactivos = false } = {}) {
     const lista = datos().colaboradores.filter(
-      (c) => (equipoId === undefined || c.equipoId === equipoId) && (incluirInactivos || estaActivo(c))
+      (c) =>
+        !esApoyo(c) && // el apoyo no es personal: se pide aparte con listarApoyos
+        (equipoId === undefined || c.equipoId === equipoId) &&
+        (incluirInactivos || estaActivo(c))
     );
     return copiar(lista);
+  },
+
+  /**
+   * GET /equipos/{id}/apoyos. Los cupos de apoyo ACTIVOS del equipo (gente de una empresa tercera).
+   * Cada cupo es una fila del calendario: si llegan 3 personas, se usan 3 cupos ese día.
+   */
+  async listarApoyos(equipoId) {
+    return copiar(datos().colaboradores.filter((c) => esApoyo(c) && c.equipoId === equipoId && estaActivo(c)));
+  },
+
+  /** POST /equipos/{id}/apoyos. Agrega un cupo de apoyo: "Apoyo 3", "Apoyo 4"... */
+  async agregarApoyo(equipoId) {
+    const base = datos();
+    if (!base.equipos.some((e) => e.id === equipoId)) errorApi("No se encontró el equipo.");
+
+    // El primer número libre entre los cupos activos (si quitaron el 2, el nuevo vuelve a ser el 2)
+    const usados = new Set(
+      base.colaboradores.filter((c) => esApoyo(c) && c.equipoId === equipoId && estaActivo(c)).map((c) => c.nombre)
+    );
+    let numero = 1;
+    while (usados.has(`Apoyo ${numero}`)) numero++;
+    if (numero > 10) errorApi("Un equipo puede tener máximo 10 cupos de apoyo.");
+
+    const apoyo = { id: base.siguienteId++, nombre: `Apoyo ${numero}`, apoyo: true, equipoId, activo: true };
+    base.colaboradores.push(apoyo);
+    guardarBase();
+    return copiar(apoyo);
+  },
+
+  /**
+   * DELETE /apoyos/{id}. Quita un cupo de apoyo.
+   * Igual que al desactivar a una persona: no puede tener turnos de hoy en adelante.
+   * Si tuvo turnos antes, se desactiva (para no dañar el historial); si nunca tuvo, se borra.
+   */
+  async quitarApoyo(apoyoId) {
+    const base = datos();
+    const apoyo = base.colaboradores.find((c) => c.id === apoyoId && esApoyo(c));
+    if (!apoyo) errorApi("No se encontró ese cupo de apoyo.");
+
+    const hoy = aFechaISO(new Date());
+    const suyas = [...base.asignaciones.values()].filter((a) => a.personaId === apoyoId);
+    const pendientes = suyas.filter((a) => a.fecha >= hoy).length;
+    if (pendientes > 0) {
+      errorApi(`${apoyo.nombre} tiene ${pendientes} turno(s) de hoy en adelante. Quítalos del calendario primero.`);
+    }
+
+    if (suyas.length > 0) apoyo.activo = false;
+    else base.colaboradores = base.colaboradores.filter((c) => c.id !== apoyoId);
+    guardarBase();
   },
 
   /** GET /colaboradores?ids=... Datos de personas de otros equipos que aparecen en mi semana */
@@ -1054,7 +1104,25 @@ const api = {
   async trasladarColaborador(colaboradorId, equipoDestinoId) {
     const colaborador = datos().colaboradores.find((c) => c.id === colaboradorId);
     if (!colaborador) errorApi("No se encontró a esa persona.");
+    if (esApoyo(colaborador)) errorApi("El apoyo no es una persona del equipo: no se puede trasladar.");
     if (colaborador.equipoId === equipoDestinoId) errorApi("Esa persona ya está en ese equipo.");
+    if (!datos().equipos.some((e) => e.id === equipoDestinoId)) errorApi("No se encontró el equipo de destino.");
+
+    // Igual que al desactivar: no puede llevarse turnos pendientes del equipo anterior
+    const hoy = aFechaISO(new Date());
+    const pendientes = [...datos().asignaciones.values()].filter(
+      (a) => a.personaId === colaboradorId && a.fecha >= hoy && a.tipo === TIPOS_DIA.TURNO
+    ).length;
+    if (pendientes > 0) {
+      errorApi(`Tiene ${pendientes} turno(s) de hoy en adelante. Su líder tiene que quitarlos del calendario primero.`);
+    }
+    // Sus solicitudes abiertas eran para el líder anterior: ya no tienen sentido
+    for (const solicitud of datos().solicitudes) {
+      if (SOLICITUD_ABIERTA.includes(solicitud.estado) && [solicitud.solicitanteId, solicitud.companeroId].includes(colaboradorId)) {
+        solicitud.estado = ESTADOS_SOLICITUD.CANCELADA;
+      }
+    }
+
     colaborador.equipoId = equipoDestinoId;
     delete colaborador.puestosPermitidos;
     delete colaborador.puestosNoPermitidos;
@@ -1099,7 +1167,9 @@ const api = {
       (c) => c.id === personaId
     );
 
-    if (colaborador && !estaActivo(colaborador)) {
+    if (!colaborador) errorApi("No se encontró a esa persona.");
+
+    if (!estaActivo(colaborador)) {
       errorApi(
         'Esta persona está desactivada. Reactívala en "Personal y puestos" para programarla.'
       );
@@ -1112,8 +1182,37 @@ const api = {
       errorApi("Esta persona no es de tu equipo. Pídela prestada a su líder.");
     }
 
-    // Validar el límite semanal únicamente para los turnos.
-    if (asignacion.tipo === TIPOS_DIA.TURNO && colaborador) {
+    // Las mismas reglas que revisa el formulario: la api NO confía en la pantalla
+    // (con backend, cualquiera podría mandar datos sin pasar por el formulario)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha ?? "")) errorApi("La fecha no es válida.");
+    if (!Object.values(TIPOS_DIA).includes(asignacion.tipo)) errorApi("Elige turno, descanso o ausencia.");
+
+    let puesto = null;
+    if (asignacion.tipo === TIPOS_DIA.TURNO) {
+      puesto = datos().puestos.find((p) => p.id === asignacion.puestoId && p.equipoId === equipoId);
+      if (!puesto) errorApi("Selecciona un puesto de este equipo.");
+      try {
+        calcularHoras(asignacion.horaInicio, asignacion.horaFin);
+      } catch (error) {
+        errorApi(error.message);
+      }
+      const fuera = fueraDeHorario(asignacion.horaInicio, asignacion.horaFin);
+      if (fuera) errorApi(fuera);
+      if (!puedeHacer(colaborador, puesto)) {
+        errorApi(`${colaborador.nombre} tiene restricción para ${puesto.nombre}. Elige otro puesto.`);
+      }
+    }
+    if (asignacion.tipo === TIPOS_DIA.AUSENCIA && !TIPOS_AUSENCIA.some((t) => t.id === asignacion.tipoAusencia)) {
+      errorApi("Selecciona el tipo de ausencia.");
+    }
+
+    // El apoyo solo tiene turnos: no descansa ni se ausenta (si no viene, se quita y ya)
+    if (esApoyo(colaborador) && asignacion.tipo !== TIPOS_DIA.TURNO) {
+      errorApi("Al apoyo solo se le asignan turnos.");
+    }
+
+    // Validar el límite semanal únicamente para los turnos (el apoyo no tiene límite).
+    if (asignacion.tipo === TIPOS_DIA.TURNO && colaborador && !esApoyo(colaborador)) {
       const horasActuales = horasDeLaSemana(personaId, fecha);
 
       // Si ya tenía un turno ese día, se descuentan sus horas anteriores.
@@ -1138,7 +1237,25 @@ const api = {
       }
     }
 
-    const guardada = copiar(asignacion);
+    // Solo se guardan los campos conocidos (nada de lo que la pantalla mande "de más"),
+    // y los que no aplican quedan en null: un descanso no tiene puesto ni horas
+    const esTurno = asignacion.tipo === TIPOS_DIA.TURNO;
+    const guardada = {
+      personaId,
+      fecha,
+      equipoId,
+      tipo: asignacion.tipo,
+      puestoId: esTurno ? puesto.id : null,
+      horaInicio: esTurno ? asignacion.horaInicio : null,
+      horaFin: esTurno ? asignacion.horaFin : null,
+      tipoAusencia: asignacion.tipo === TIPOS_DIA.AUSENCIA ? asignacion.tipoAusencia : null,
+    };
+
+    // Quién vino de apoyo ese día (opcional). Solo tiene sentido en el cupo de apoyo
+    const nombreApoyo = esApoyo(colaborador) ? (asignacion.nombreApoyo ?? "").trim() : "";
+    if (nombreApoyo.length > 80) errorApi("El nombre del apoyo es muy largo (máximo 80 letras).");
+    if (nombreApoyo) guardada.nombreApoyo = nombreApoyo;
+    else delete guardada.nombreApoyo;
 
     datos().asignaciones.set(
       claveAsignacion(personaId, fecha),
@@ -1148,6 +1265,29 @@ const api = {
     guardarBase();
 
     return copiar(guardada);
+  },
+
+  /**
+   * PUT /asignaciones/lote. Guarda VARIAS asignaciones (p. ej. la semana generada): todas o ninguna.
+   * Se guardan una por una, en orden (así cada una se revisa con las anteriores ya puestas:
+   * las horas de la semana se van sumando). Si una falla, se deshace todo lo de este lote.
+   * Con backend esto será una transacción (@Transactional): si algo falla, la base no cambia.
+   */
+  async guardarAsignaciones(lista) {
+    const base = datos();
+    const respaldo = new Map(base.asignaciones); // cómo estaba antes del lote
+    const guardadas = [];
+    try {
+      for (const asignacion of lista) {
+        guardadas.push(await this.guardarAsignacion(asignacion));
+      }
+    } catch (error) {
+      base.asignaciones = respaldo;
+      guardarBase();
+      const cual = guardadas.length + 1;
+      throw new Error(`No se guardó nada. Falló la asignación ${cual} de ${lista.length}: ${error.message}`);
+    }
+    return guardadas;
   },
 
   /** DELETE /asignaciones/{personaId}/{fecha}. Solo el equipo dueño de la asignación la puede borrar */
@@ -1180,7 +1320,10 @@ const api = {
     const base = datos();
     const dias = obtenerDiasSemana(new Date(`${lunes}T00:00`)).map(aFechaISO);
     const asignaciones = [...base.asignaciones.values()].filter((a) => a.equipoId === equipoId && dias.includes(a.fecha));
-    if (asignaciones.length === 0) errorApi("La semana está vacía: no hay nada que publicar.");
+    // Vacía y nunca publicada: no hay nada que mostrar. Vacía pero YA publicada: sí se publica,
+    // para que el equipo deje de ver turnos que ya se quitaron
+    const yaPublicada = base.publicaciones.some((p) => p.equipoId === equipoId && p.lunes === lunes);
+    if (asignaciones.length === 0 && !yaPublicada) errorApi("La semana está vacía: no hay nada que publicar.");
 
     const publicacion = {
       equipoId,
@@ -1264,8 +1407,9 @@ const api = {
     const horarios = horariosCompletos(entradasDe(base.equipos.find((e) => e.id === equipoId)));
     if (!publicacion) return { publicada: false, publicadaEn: null, zonas, puestos, horarios, dias: [] };
 
-    const nombreDe = (personaId) => base.colaboradores.find((c) => c.id === personaId)?.nombre ?? "—";
-    const persona = (a) => ({ personaId: a.personaId, nombre: nombreDe(a.personaId), esTuyo: a.personaId === colaboradorId });
+    // El apoyo sale con el nombre de quien vino ese día ("Juan (apoyo)")
+    const nombreDe = (a) => nombreEnAsignacion(base.colaboradores.find((c) => c.id === a.personaId), a);
+    const persona = (a) => ({ personaId: a.personaId, nombre: nombreDe(a), esTuyo: a.personaId === colaboradorId });
     const fechas = obtenerDiasSemana(new Date(`${lunes}T00:00`)).map(aFechaISO);
 
     return {
@@ -1340,6 +1484,8 @@ const api = {
     }
     if (tipo === TIPOS_SOLICITUD.AUSENCIA) {
       if (!TIPOS_AUSENCIA.some((t) => t.id === tipoAusencia)) errorApi("Elige el tipo de ausencia.");
+      // Un día prestado es del otro equipo: tu líder no lo puede cambiar
+      if (mia && mia.equipoId !== yo.equipoId) errorApi("Ese día trabajas en otro equipo: habla con tu líder.");
       solicitud.tipoAusencia = tipoAusencia;
     }
     if (tipo === TIPOS_SOLICITUD.INTERCAMBIO) {
@@ -1449,12 +1595,17 @@ const api = {
    * Personas de OTROS equipos que podrían cubrir un turno ese día:
    * sin nada asignado ese día, sin puesto fijo y sin pasar la meta de horas.
    */
-  async buscarPrestables({ equipoId, fecha, horas }) {
-    const { colaboradores, equipos, asignaciones } = datos();
+  async buscarPrestables({ equipoId, fecha, horas, puestoId }) {
+    const { colaboradores, equipos, asignaciones, puestos } = datos();
+
+    // Un puesto fijo (Líder, Aprendiz) es de una persona: si falta, nadie la reemplaza, tampoco con préstamo
+    const puesto = puestos.find((p) => p.id === puestoId && p.equipoId === equipoId);
+    if (!puesto || puesto.fijo) return [];
 
     return colaboradores
-      .filter((c) => c.equipoId !== equipoId && estaActivo(c))
+      .filter((c) => c.equipoId !== equipoId && estaActivo(c) && !esApoyo(c))
       .filter((c) => !c.puestosPermitidos)
+      .filter((c) => puedeHacer(c, puesto))
       .filter((c) => !asignaciones.has(claveAsignacion(c.id, fecha)))
       .map((c) => {
         const horasActuales = horasDeLaSemana(c.id, fecha);
@@ -1481,7 +1632,29 @@ const api = {
     const base = datos();
     const colaborador = base.colaboradores.find((c) => c.id === colaboradorId);
     if (!colaborador) errorApi("No se encontró a esa persona.");
+    if (esApoyo(colaborador)) errorApi("El apoyo no se presta entre equipos.");
     if (colaborador.equipoId === equipoDestinoId) errorApi("Esa persona ya es de tu equipo.");
+    const puesto = base.puestos.find((p) => p.id === puestoId && p.equipoId === equipoDestinoId);
+    if (!puesto) errorApi("Ese puesto no es de tu equipo.");
+    if (puesto.fijo) errorApi(`${puesto.nombre} es un puesto fijo: no se puede cubrir con un préstamo.`);
+    if (!puedeHacer(colaborador, puesto)) errorApi(`Esa persona no puede cubrir ${puesto.nombre}.`);
+    if (!estaActivo(colaborador)) errorApi("Esa persona ya no está activa.");
+
+    // Fecha y horario: lo mismo que se le exige a cualquier turno (se revisa AL PEDIR, no al aprobar)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha ?? "")) errorApi("La fecha del préstamo no es válida.");
+    if (fecha < aFechaISO(new Date())) errorApi("Solo se pueden pedir préstamos de hoy en adelante.");
+    try {
+      calcularHoras(horaInicio, horaFin);
+    } catch (error) {
+      errorApi(error.message);
+    }
+    const fuera = fueraDeHorario(horaInicio, horaFin);
+    if (fuera) errorApi(fuera);
+    // Ya tiene algo ese día (turno, descanso o ausencia): su líder igual no podría aprobarlo
+    if (base.asignaciones.has(claveAsignacion(colaboradorId, fecha))) {
+      errorApi("Esa persona ya tiene algo programado ese día.");
+    }
+
     const repetido = base.prestamos.some(
       (p) => p.colaboradorId === colaboradorId && p.fecha === fecha && p.estado === ESTADOS_PRESTAMO.PENDIENTE
     );

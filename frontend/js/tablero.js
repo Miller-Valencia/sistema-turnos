@@ -79,6 +79,8 @@ function renderizarTablero() {
     const asignacion = asignacionDe(persona.id, fechaISO);
     // Las visitas (prestadas de otro equipo) solo cuentan el día que trabajan aquí
     if (esVisitante(persona) && (!asignacion || esDeOtroEquipo(asignacion))) continue;
+    // El apoyo solo cuenta el día que viene (si no hay apoyo, no es "sin programar")
+    if (esApoyo(persona) && !asignacion) continue;
 
     if (!asignacion) sinProgramar.push({ persona });
     else if (esDeOtroEquipo(asignacion)) enOtroEquipo.push({ persona, asignacion });
@@ -230,7 +232,8 @@ function crearTarjetaHoy(persona, asignacion, momento) {
   texto.className = "tarjeta-hoy__texto";
   const nombre = document.createElement("strong");
   nombre.className = "tarjeta-hoy__nombre";
-  nombre.textContent = persona.nombre;
+  const quien = nombreEnAsignacion(persona, asignacion); // el apoyo sale con el nombre de quien vino
+  nombre.textContent = quien;
   const nombrePuesto = document.createElement("span");
   nombrePuesto.className = "tarjeta-hoy__puesto";
   // Si viene prestada de otro equipo, se dice de cuál
@@ -256,10 +259,10 @@ function crearTarjetaHoy(persona, asignacion, momento) {
   texto.append(nombre, nombrePuesto, pie);
   boton.append(crearAvatar(persona), texto);
 
-  boton.title = `${persona.nombre} · ${puesto.nombre} · ${horario}`;
+  boton.title = `${quien} · ${puesto.nombre} · ${horario}`;
   boton.setAttribute(
     "aria-label",
-    `Ver turno de ${persona.nombre}: ${puesto.nombre}, de ${formatearHora(asignacion.horaInicio)} a ${formatearHora(asignacion.horaFin)}` +
+    `Ver turno de ${quien}: ${puesto.nombre}, de ${formatearHora(asignacion.horaInicio)} a ${formatearHora(asignacion.horaFin)}` +
       (estados[momento] ? `. ${estados[momento]}` : "")
   );
   return boton;

@@ -204,14 +204,19 @@ async function mostrarPrestables() {
   elementos.panelPrestamo.hidden = true;
   if (!ausente) return;
 
-  const prestables = await api.buscarPrestables({ equipoId: estado.equipo.id, fecha, horas: horasDe(turno) });
+  const prestables = await api.buscarPrestables({
+    equipoId: estado.equipo.id, fecha, horas: horasDe(turno), puestoId: turno.puestoId,
+  });
   if (!estado.panel) return; // se cerró el panel mientras llegaba la respuesta
   estado.panel.prestables = prestables;
 
   if (prestables.length === 0) {
     const vacio = document.createElement("li");
     vacio.className = "panel__ayuda";
-    vacio.textContent = "Nadie de otros equipos está libre ese día.";
+    // Si el puesto es fijo, decir por qué no hay a quién pedir (no es que nadie esté libre)
+    vacio.textContent = buscarPuesto(turno.puestoId)?.fijo
+      ? "Es un puesto fijo: no se cubre con préstamos."
+      : "Nadie de otros equipos está libre ese día.";
     elementos.panelPrestables.replaceChildren(vacio);
   } else {
     elementos.panelPrestables.replaceChildren(

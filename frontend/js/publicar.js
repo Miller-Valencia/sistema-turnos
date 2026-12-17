@@ -7,14 +7,15 @@
 
 /* (formatearMomento está en fechas.js: la usa también la página del trabajador) */
 
-/** ¿Dos asignaciones dicen lo mismo? (mismo tipo, puesto, horas y tipo de ausencia) */
+/** ¿Dos asignaciones dicen lo mismo? (mismo tipo, puesto, horas, tipo de ausencia y quién vino de apoyo) */
 function mismaAsignacion(a, b) {
   return (
     a.tipo === b.tipo &&
     (a.puestoId ?? null) === (b.puestoId ?? null) &&
     (a.horaInicio ?? null) === (b.horaInicio ?? null) &&
     (a.horaFin ?? null) === (b.horaFin ?? null) &&
-    (a.tipoAusencia ?? null) === (b.tipoAusencia ?? null)
+    (a.tipoAusencia ?? null) === (b.tipoAusencia ?? null) &&
+    (a.nombreApoyo ?? null) === (b.nombreApoyo ?? null) // el equipo ve ese nombre: si cambia, es un cambio
   );
 }
 
@@ -67,7 +68,8 @@ function renderizarPublicacion() {
 /** "Publicar semana" / "Publicar cambios" */
 async function publicarSemana() {
   const propias = [...estado.asignaciones.values()].filter((a) => !esDeOtroEquipo(a));
-  if (propias.length === 0) {
+  // Si ya estaba publicada y se vació, SÍ se publica: así el equipo deja de ver los turnos viejos
+  if (propias.length === 0 && !estado.publicacion) {
     await avisar({ titulo: "La semana está vacía", mensaje: "Programa la semana antes de publicarla." });
     return;
   }
@@ -85,7 +87,9 @@ async function publicarSemana() {
     mensaje:
       `${formatearRango(estado.dias[0], estado.dias[6])}\n` +
       (yaPublicada
-        ? "Tu equipo verá la versión nueva de sus turnos."
+        ? propias.length === 0
+          ? "La semana quedó vacía: tu equipo dejará de ver los turnos que tenía publicados."
+          : "Tu equipo verá la versión nueva de sus turnos."
         : "Tu equipo podrá ver sus turnos de esta semana.") +
       (errores > 0 ? `\n\nOjo: hay ${errores} regla(s) sin cumplir. Míralas en "Reglas de la semana".` : ""),
     aceptar: yaPublicada ? "Publicar cambios" : "Publicar",

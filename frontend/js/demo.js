@@ -104,7 +104,7 @@ const AREAS_DE_PRUEBA = [
       { id: 101, nombre: "Caja principal", zonaId: 101 },
       { id: 102, nombre: "Caja taquilla", zonaId: 101 }
     ],
-    personas: 0
+    personas: 5
   },
   {
     id: 3,
@@ -122,7 +122,7 @@ const AREAS_DE_PRUEBA = [
       { id: 202, nombre: "Carros chocones", zonaId: 201 },
       { id: 203, nombre: "Carrusel", zonaId: 201 }
     ],
-    personas: 0
+    personas: 5
   },
   {
     id: 4,
@@ -142,7 +142,7 @@ const AREAS_DE_PRUEBA = [
       { id: 303, nombre: "Riego", zonaId: 301 },
       { id: 304, nombre: "Vivero", zonaId: 302 }
     ],
-    personas: 0
+    personas: 5
   },
   {
     id: 5,
@@ -161,15 +161,18 @@ const AREAS_DE_PRUEBA = [
       { id: 402, nombre: "Bodega", zonaId: 402 },
       { id: 403, nombre: "Transporte interno", zonaId: 402 }
     ],
-    personas: 0
+    personas: 5
   }
 ];
 
 
 /**
  * Crea personas inventadas combinando nombres y apellidos de una lista.
+ * "primeraPersona" es cuántas personas inventadas se crearon antes (en las áreas anteriores):
+ * así cada persona tiene un número k distinto en TODA la sede, y con 12 nombres y 12 apellidos
+ * salen hasta 144 combinaciones sin repetir.
  */
-function personasInventadas(cantidad, primerId, desplazamiento) {
+function personasInventadas(cantidad, primerId, primeraPersona) {
   const nombres = ["Andrea", "Bernardo", "Camila", "Diego", "Elena", "Fabián", "Gloria", "Hernán", "Isabel", "Jorge", "Karen", "Lucas"];
   const apellidos = ["Arango", "Bedoya", "Cano", "Duque", "Escobar", "Franco", "Giraldo", "Henao", "Isaza", "Jaramillo", "Londoño", "Montoya"];
 
@@ -177,8 +180,11 @@ function personasInventadas(cantidad, primerId, desplazamiento) {
     texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   return Array.from({ length: cantidad }, (_, i) => {
-    const nombre = nombres[(i + desplazamiento) % nombres.length];
-    const apellido = apellidos[(i * 5 + desplazamiento) % apellidos.length];
+    const k = primeraPersona + i; // número de esta persona en toda la sede: 0, 1, 2...
+    const vuelta = Math.floor(k / nombres.length); // cada 12 personas se repite el nombre...
+    const nombre = nombres[k % nombres.length];
+    // ...pero en cada vuelta el apellido se corre uno: el nombre completo nunca se repite
+    const apellido = apellidos[(k * 5 + vuelta) % apellidos.length];
 
     return {
       id: primerId + i,
@@ -238,7 +244,8 @@ function crearDatosDemo() {
     ...areas.map((area) => ({
       id: area.id + 1,
       nombre: `Líder ${area.nombre}`,
-      correo: `lider.${area.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")}@demo.test`,
+      // "Prestaci\u00f3n de servicios" -> "lider.prestacion.de.servicios@demo.test" (sin tildes ni espacios)
+      correo: `lider.${area.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, ".")}@demo.test`,
       rol: "LIDER",
       equipoId: area.id,
     })),
@@ -271,12 +278,19 @@ function crearDatosDemo() {
     // equipoId representa el equipo actual del colaborador.
     colaboradores: [
       ...conEquipo(personalReal, 1),
-      ...AREAS_DE_PRUEBA.flatMap((area) =>
+      // Cupos de APOYO de Limpieza: cada día llega gente distinta de una empresa tercera
+      // (casi siempre 2; el líder agrega más desde el calendario si llegan 3 o 4).
+      // No son personal (sin correo ni límite de horas): son filas del calendario.
+      // Ids 9001+: fuera de los rangos del personal (Limpieza 1-99, los demás 101-599)
+      { id: 9001, nombre: "Apoyo 1", apoyo: true, equipoId: 1 },
+      { id: 9002, nombre: "Apoyo 2", apoyo: true, equipoId: 1 },
+      ...AREAS_DE_PRUEBA.flatMap((area, indice) =>
         conEquipo(
           personasInventadas(
             area.personas,
             (area.id - 1) * 100 + 1,
-            area.id * 3
+            // cuántas personas inventadas tienen las áreas anteriores
+            AREAS_DE_PRUEBA.slice(0, indice).reduce((total, anterior) => total + anterior.personas, 0)
           ),
           area.id
         )

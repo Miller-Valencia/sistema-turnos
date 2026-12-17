@@ -13,6 +13,7 @@ const estado = {
   zonas: [],
   puestos: [],
   personal: [], // personal ACTUAL del equipo
+  apoyos: [], // cupos de apoyo (empresa tercera): una fila del calendario, sin límite de horas
   visitantes: [], // personas de otros equipos con asignaciones de este equipo en la semana (préstamos, traslados)
   prestamos: { recibidos: [], enviados: [] },
   solicitudes: [], // las solicitudes de los trabajadores del equipo
@@ -186,6 +187,9 @@ const elementos = {
   dialogo: document.querySelector("#dialogo-turno"),
   formulario: document.querySelector("#form-turno"),
   subtitulo: document.querySelector("#dialogo-subtitulo"),
+  grupoTipoDia: document.querySelector("#grupo-tipo-dia"),
+  camposApoyo: document.querySelector("#campos-apoyo"),
+  campoNombreApoyo: document.querySelector("#campo-nombre-apoyo"),
   camposTurno: document.querySelector("#campos-turno"),
   campoPuesto: document.querySelector("#campo-puesto"),
   campoInicio: document.querySelector("#campo-inicio"),

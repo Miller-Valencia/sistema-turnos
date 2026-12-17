@@ -68,17 +68,19 @@ function llenarSelectorEquipos() {
 
 /** Pide el equipo (con sus horarios), sus zonas, sus puestos y su personal activo, y los deja en "estado" */
 async function cargarDatosEquipo(equipoId) {
-  const [equipos, zonas, puestos, personal] = await Promise.all([
+  const [equipos, zonas, puestos, personal, apoyos] = await Promise.all([
     api.listarEquipos(), // otra vez: los horarios del equipo pudieron cambiar
     api.listarZonas(equipoId),
     api.listarPuestos(equipoId),
     api.listarColaboradores(equipoId),
+    api.listarApoyos(equipoId),
   ]);
   estado.equipos = equipos;
   estado.equipo = estado.equipos.find((equipo) => equipo.id === equipoId);
   estado.zonas = zonas;
   estado.puestos = puestos;
   estado.personal = personal;
+  estado.apoyos = apoyos;
   llenarPuestos(); // el formulario de turnos muestra los puestos de ESTE equipo
 }
 

@@ -17,10 +17,12 @@ function esDeOtroEquipo(asignacion) {
   return asignacion.equipoId !== estado.equipo.id;
 }
 
-/** Las filas del calendario: el personal del equipo y, al final, las visitas de la semana */
+/** Las filas del calendario: el personal del equipo, el cupo de apoyo y, al final, las visitas de la semana */
 function filasDelEquipo() {
-  return [...estado.personal, ...estado.visitantes];
+  return [...estado.personal, ...estado.apoyos, ...estado.visitantes];
 }
+
+/* (esApoyo y nombreEnAsignacion están en api.js: los usan también la api y la página del trabajador) */
 
 /** Busca a una persona entre el personal del equipo y las visitas de la semana */
 function buscarPersona(personaId) {

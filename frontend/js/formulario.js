@@ -113,6 +113,12 @@ function abrirFormulario(personaId, fechaISO) {
   limpiarError();
   llenarHorariosRapidos();
 
+  // El apoyo solo tiene turnos (reset() ya dejó marcado "Turno") y pide el nombre de quien viene
+  const apoyo = esApoyo(persona);
+  elementos.grupoTipoDia.hidden = apoyo;
+  elementos.camposApoyo.hidden = !apoyo;
+  elementos.campoNombreApoyo.value = existente?.nombreApoyo ?? "";
+
   if (existente) {
     elementos.formulario.elements.tipo.value = existente.tipo;
     if (existente.tipo === TIPOS_DIA.TURNO) {
@@ -128,7 +134,9 @@ function abrirFormulario(personaId, fechaISO) {
   actualizarCamposSegunTipo();
   actualizarHoras();
 
-  elementos.titulo.textContent = existente ? "Editar turno" : "Asignar turno";
+  elementos.titulo.textContent = apoyo
+    ? (existente ? "Editar apoyo" : "Programar apoyo")
+    : (existente ? "Editar turno" : "Asignar turno");
   elementos.botonEliminar.hidden = !existente; // "Quitar" solo si hay algo que quitar
   elementos.subtitulo.textContent = `${persona.nombre} · ${formatearFechaLarga(fecha)}`;
   elementos.dialogo.showModal();
@@ -235,6 +243,10 @@ async function manejarEnvio(evento) {
     tipoAusencia: tipo === TIPOS_DIA.AUSENCIA ? elementos.campoTipoAusencia.value : null,
     equipoId: estado.equipo.id, // la asignación es del equipo que la programa
   };
+  // Apoyo: quién vino ese día (la api lo ignora si no es el cupo de apoyo)
+  if (esApoyo(buscarPersona(asignacion.personaId))) {
+    asignacion.nombreApoyo = elementos.campoNombreApoyo.value.trim();
+  }
 
   // Si el puesto ya tiene a alguien ese día, el líder tiene que autorizarlo
   if (tipo === TIPOS_DIA.TURNO && !(await autorizarPuestoOcupado(asignacion))) {

@@ -422,7 +422,15 @@
                 <p id="dialogo-subtitulo" class="dialogo__subtitulo"></p>
             </header>
 
-            <fieldset class="formulario__grupo">
+            <!-- Solo para el cupo de apoyo: quién vino de la empresa tercera ese día (opcional) -->
+            <div id="campos-apoyo" class="formulario__grupo" hidden>
+                <label class="formulario__etiqueta" for="campo-nombre-apoyo">¿Quién viene de apoyo? (opcional)</label>
+                <input id="campo-nombre-apoyo" name="nombreApoyo" type="text" class="formulario__control"
+                       maxlength="80" autocomplete="off" placeholder="Nombre de la persona de la empresa tercera">
+            </div>
+
+            <!-- El apoyo solo tiene turnos: este grupo se oculta para él (formulario.js) -->
+            <fieldset id="grupo-tipo-dia" class="formulario__grupo">
                 <legend class="formulario__etiqueta">Tipo de día</legend>
                 <div class="opciones">
                     <label class="opcion">

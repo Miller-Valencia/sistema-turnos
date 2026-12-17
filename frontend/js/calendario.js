@@ -41,7 +41,17 @@ function pintarAsignacion(boton, asignacion) {
     boton.title = `${titulo.textContent} · ${hora.textContent}`; // nombre completo al pasar el mouse
 
     boton.append(titulo, hora);
-    return `${titulo.textContent}, de ${formatearHora(asignacion.horaInicio)} a ${formatearHora(asignacion.horaFin)}`;
+
+    // Apoyo: debajo, quién vino ese día (si el líder lo escribió)
+    if (asignacion.nombreApoyo) {
+      const quien = document.createElement("span");
+      quien.className = "turno__hora";
+      quien.textContent = asignacion.nombreApoyo;
+      boton.append(quien);
+      boton.title += ` · ${asignacion.nombreApoyo}`;
+    }
+    return `${titulo.textContent}, de ${formatearHora(asignacion.horaInicio)} a ${formatearHora(asignacion.horaFin)}` +
+      (asignacion.nombreApoyo ? `, vino ${asignacion.nombreApoyo}` : "");
   }
 
   // Descanso: solo la palabra. Ausencia: la palabra y, debajo, su tipo
@@ -167,8 +177,22 @@ function crearCeldaPersona(persona) {
   const contenedor = document.createElement("div");
   contenedor.className = "persona";
 
-  // Las visitas dicen de qué equipo vienen; el personal propio, qué hace hoy
-  if (esVisitante(persona)) {
+  // Las visitas dicen de qué equipo vienen; el apoyo, que es de una empresa tercera; el personal, qué hace hoy
+  if (esApoyo(persona)) {
+    th.className = "fila-apoyo";
+    // Un cupo quitado solo aparece en semanas viejas, por los turnos que tuvo
+    pintarPersona(contenedor, persona, persona.activo === false ? "Cupo quitado" : "Empresa tercera");
+    if (persona.activo !== false) {
+      const quitar = document.createElement("button");
+      quitar.type = "button";
+      quitar.className = "fila-apoyo__quitar";
+      quitar.dataset.quitarApoyo = persona.id;
+      quitar.textContent = "×";
+      quitar.title = `Quitar ${persona.nombre}`;
+      quitar.setAttribute("aria-label", `Quitar la fila ${persona.nombre}`);
+      contenedor.append(quitar);
+    }
+  } else if (esVisitante(persona)) {
     th.className = "fila-visitante";
     pintarPersona(contenedor, persona, motivoVisita(persona));
   } else {
@@ -202,8 +226,15 @@ function renderizarCuerpo() {
   }
 
   const filas = document.createDocumentFragment();
+  let filaAgregarPuesta = false;
 
   for (const persona of personal) {
+    // Después de los cupos de apoyo (antes de las visitas): el botón para agregar otro
+    if (esVisitante(persona) && !filaAgregarPuesta) {
+      filas.append(crearFilaAgregarApoyo());
+      filaAgregarPuesta = true;
+    }
+
     const fila = document.createElement("tr");
     fila.append(crearCeldaPersona(persona));
 
@@ -213,8 +244,65 @@ function renderizarCuerpo() {
 
     filas.append(fila);
   }
+  if (!filaAgregarPuesta) filas.append(crearFilaAgregarApoyo());
 
   elementos.cuerpo.replaceChildren(filas);
+}
+
+/** Fila con el botón "+ Agregar apoyo" (por si un día llegan más personas de la empresa tercera) */
+function crearFilaAgregarApoyo() {
+  const fila = document.createElement("tr");
+  fila.className = "fila-agregar-apoyo";
+  const celda = document.createElement("td");
+  celda.colSpan = 8;
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = "boton boton--secundario boton--chico";
+  boton.dataset.accion = "agregar-apoyo";
+  boton.textContent = "+ Agregar fila de apoyo";
+  const ayuda = document.createElement("span");
+  ayuda.className = "fila-agregar-apoyo__ayuda";
+  ayuda.textContent = "Si un día llegan más personas de la empresa tercera";
+  celda.append(boton, ayuda);
+  fila.append(celda);
+  return fila;
+}
+
+/** Vuelve a pedir los cupos de apoyo del equipo y redibuja el calendario */
+async function recargarApoyos() {
+  estado.apoyos = await api.listarApoyos(estado.equipo.id);
+  await renderizarCalendario();
+}
+
+/** Botón "+ Agregar fila de apoyo" */
+async function agregarFilaApoyo() {
+  try {
+    await api.agregarApoyo(estado.equipo.id);
+  } catch (error) {
+    await avisar({ titulo: "No se pudo agregar", mensaje: error.message, tipo: "error" });
+    return;
+  }
+  await recargarApoyos();
+}
+
+/** Botón "×" de una fila de apoyo */
+async function quitarFilaApoyo(apoyoId) {
+  const apoyo = estado.apoyos.find((a) => a.id === apoyoId);
+  const confirmado = await confirmar({
+    titulo: `¿Quitar ${apoyo.nombre}?`,
+    mensaje: "La fila desaparece del calendario. Si tuvo turnos en semanas pasadas, esos se conservan.",
+    aceptar: "Quitar",
+    peligro: true,
+  });
+  if (!confirmado) return;
+
+  try {
+    await api.quitarApoyo(apoyoId);
+  } catch (error) {
+    await avisar({ titulo: "No se pudo quitar", mensaje: error.message, tipo: "error" });
+    return;
+  }
+  await recargarApoyos();
 }
 
 /** Los tres números de arriba de la tabla */
@@ -398,7 +486,7 @@ async function renderizarCalendario() {
 
   // Visitas: personas de otros equipos con asignaciones de este equipo en la semana
   // (prestadas, o trasladadas a otro equipo después de trabajar aquí)
-  const propios = new Set(estado.personal.map((persona) => persona.id));
+  const propios = new Set([...estado.personal, ...estado.apoyos].map((persona) => persona.id));
   const idsVisitantes = [...new Set(lista.map((a) => a.personaId).filter((id) => !propios.has(id)))];
   const visitantes = idsVisitantes.length > 0 ? await api.obtenerColaboradores(idsVisitantes) : [];
 

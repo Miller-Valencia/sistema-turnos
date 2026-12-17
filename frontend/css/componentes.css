@@ -2078,6 +2078,47 @@
     font-weight: 600;
 }
 
+/* Cupo de apoyo (empresa tercera): cursiva para que no se confunda con el personal */
+.fila-apoyo .persona__nombre {
+    font-style: italic;
+}
+
+.fila-apoyo .persona__detalle {
+    font-weight: 600;
+}
+
+/* La "×" para quitar una fila de apoyo: discreta, a la derecha del nombre */
+.fila-apoyo__quitar {
+    margin-left: auto;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-texto-suave);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.fila-apoyo__quitar:hover,
+.fila-apoyo__quitar:focus-visible {
+    background-color: var(--color-borde, #e5e5e5);
+    color: inherit;
+}
+
+/* Fila con el botón "+ Agregar fila de apoyo" */
+.fila-agregar-apoyo td {
+    padding: 8px 12px;
+}
+
+.fila-agregar-apoyo__ayuda {
+    margin-left: 12px;
+    font-size: 0.85rem;
+    color: var(--color-texto-suave);
+}
+
 .persona-dia--externo {
     background-color: var(--color-externo-fondo);
 }
@@ -2652,10 +2693,8 @@
     color: var(--color-superficie);
 }
 
-/* ============================================================
-   SOLICITUDES (del trabajador y bandeja del líder)
-   Usan la misma tarjeta que los préstamos (.prestamo) y cambian el color según el estado
-   ============================================================ */
+/* SOLICITUDES (del trabajador y bandeja del líder)
+   Usan la misma tarjeta que los préstamos (.prestamo) y cambian el color según el estado */
 
 .solicitud--aprobada { border-left-color: var(--color-exito); }
 .solicitud--rechazada,
@@ -2705,9 +2744,7 @@
     margin-top: 10px;
 }
 
-/* ============================================================
-   PERSONAL Y PUESTOS (gestion.js)
-   ============================================================ */
+/* PERSONAL Y PUESTOS (gestion.js) */
 
 /* Dos tarjetas lado a lado; en pantallas angostas, una debajo de la otra */
 .gestion__cuerpo {

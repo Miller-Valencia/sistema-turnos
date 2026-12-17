@@ -3,9 +3,7 @@
  * Las funciones están en los demás archivos (ver el orden de los <script> en index.html).
  */
 
-/* ============================================================
-   EVENTOS
-   ============================================================ */
+/*  EVENTOS */
 
 elementos.botonAnterior.addEventListener("click", () => cambiarSemana(-1));
 elementos.botonSiguiente.addEventListener("click", () => cambiarSemana(1));
@@ -46,7 +44,8 @@ function abrirDiaDePersona(evento) {
     return;
   }
 
-  if (asignacion?.tipo === TIPOS_DIA.TURNO) {
+  // El apoyo no tiene ausencias ni reemplazos: siempre va directo al formulario
+  if (asignacion?.tipo === TIPOS_DIA.TURNO && !esApoyo(buscarPersona(personaId))) {
     abrirPanel(personaId, fecha);
   } else {
     abrirFormulario(personaId, fecha);
@@ -55,6 +54,13 @@ function abrirDiaDePersona(evento) {
 
 // Un solo "escuchador" para TODAS las celdas (delegación de eventos), y otro para el tablero
 elementos.cuerpo.addEventListener("click", abrirDiaDePersona);
+
+// Filas de apoyo: "+ Agregar fila de apoyo" y la "×" de cada fila
+elementos.cuerpo.addEventListener("click", (evento) => {
+  if (evento.target.closest("[data-accion='agregar-apoyo']")) agregarFilaApoyo();
+  const quitar = evento.target.closest("[data-quitar-apoyo]");
+  if (quitar) quitarFilaApoyo(Number(quitar.dataset.quitarApoyo));
+});
 elementos.vistaTablero.addEventListener("click", abrirDiaDePersona);
 
 // Menú: cambiar de vista. El enlace cambia el "#" de la dirección y eso dispara "hashchange"
