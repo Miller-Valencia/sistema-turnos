@@ -96,8 +96,10 @@ las rutas de los controladores, de los comentarios de `api.js`.
       restriccion_puesto, usuario (separado de colaborador: quien entra a la app),
       asignacion (única por colaborador + fecha), publicacion, publicacion_asignacion (copia,
       sin llaves foráneas obligatorias), solicitud (`antes` en jsonb) y prestamo
-- [ ] Fase A, entidades JPA en este orden: equipo → zona → puesto → colaborador →
-      usuario → asignación → el resto
+- [x] Fase A, entidades JPA en este orden: equipo → zona → puesto → colaborador →
+      usuario → asignación → el resto (13 tablas creadas el 17 dic 2026, + 8 enums)
+      Ojo: los enums crean un `check` en la tabla; `ddl-auto: update` NO lo actualiza si se
+      agrega un valor nuevo al enum. Habrá que cambiarlo a mano (o pasar a Flyway más adelante).
 - [ ] Fase B, por tema (repositorio → servicio → controlador → probar): equipo → zona → puesto →
       colaborador → asignación → publicación → portal → solicitud → préstamo.
       Reglas: las de `api.js` (las pruebas dicen cuáles son); rutas: las comentadas en `api.js`
